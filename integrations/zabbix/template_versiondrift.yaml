@@ -73,15 +73,15 @@ zabbix_export:
           filter:
             evaltype: AND
             conditions:
-              - macro: "{#NAME}"
+              - macro: "{#VD.CONTAINER}"
                 value: "{$VD.LLD.FILTER.NAME.MATCHES}"
-              - macro: "{#NAME}"
+              - macro: "{#VD.CONTAINER}"
                 value: "{$VD.LLD.FILTER.NAME.NOT_MATCHES}"
                 operator: NOT_MATCHES_REGEX
           description: Running containers. The key differs from the one of "Docker by Zabbix agent 2" (docker.containers.discovery[false]) only by the quotes, so both templates can be linked to one host.
           item_prototypes:
             - uuid: 100bb3fbee0c4bfd933979302deb92b2
-              name: "Container {#NAME}: VersionDrift mapping (raw)"
+              name: "Container {#VD.CONTAINER}: VersionDrift mapping (raw)"
               key: docker.container_info[{#NAME},full]
               delay: "{$VD.CONTAINER.INTERVAL}"
               history: "0"
@@ -161,9 +161,9 @@ zabbix_export:
                 - tag: component
                   value: raw
                 - tag: container
-                  value: "{#NAME}"
+                  value: "{#VD.CONTAINER}"
             - uuid: 6ba705b0bba3453785c00b3392fac422
-              name: "Container {#NAME}: Image"
+              name: "Container {#VD.CONTAINER}: Image"
               type: DEPENDENT
               key: vd.image[{#NAME}]
               history: 30d
@@ -173,7 +173,7 @@ zabbix_export:
                 - tag: component
                   value: versiondrift
                 - tag: container
-                  value: "{#NAME}"
+                  value: "{#VD.CONTAINER}"
               preprocessing:
                 - type: JSONPATH
                   parameters:
@@ -184,7 +184,7 @@ zabbix_export:
               master_item:
                 key: docker.container_info[{#NAME},full]
             - uuid: ddefd12e658e4245be2a4f727353a0fe
-              name: "Container {#NAME}: VersionDrift product"
+              name: "Container {#VD.CONTAINER}: VersionDrift product"
               type: DEPENDENT
               key: vd.product[{#NAME}]
               history: 30d
@@ -201,7 +201,7 @@ zabbix_export:
               master_item:
                 key: docker.container_info[{#NAME},full]
             - uuid: 364bbee6b9194ee7a1adac4e2e05d255
-              name: "Container {#NAME}: Installed version"
+              name: "Container {#VD.CONTAINER}: Installed version"
               type: DEPENDENT
               key: vd.version[{#NAME}]
               history: 30d
@@ -218,7 +218,7 @@ zabbix_export:
               master_item:
                 key: docker.container_info[{#NAME},full]
             - uuid: 5e89604975a0491db258e5d827fe5412
-              name: "Container {#NAME}: Version source"
+              name: "Container {#VD.CONTAINER}: Version source"
               type: DEPENDENT
               key: vd.mapping[{#NAME}]
               history: 30d
@@ -234,16 +234,25 @@ zabbix_export:
                     - 1d
               master_item:
                 key: docker.container_info[{#NAME},full]
+          preprocessing:
+            - type: JAVASCRIPT
+              parameters:
+                - |-
+                  var rows = JSON.parse(value);
+                  if (rows && !(rows instanceof Array) && rows.data instanceof Array) rows = rows.data;
+                  for (var i = 0; i < rows.length; i++)
+                    rows[i]['{' + '#VD.CONTAINER}'] = String(rows[i]['{' + '#NAME}']).replace(/^\//, '');
+                  return JSON.stringify(rows);
         - uuid: 9dae3ee1d2ec43d9ab9d9160a430e6a7
           name: "VersionDrift: product of container {#NAME}"
           type: DEPENDENT
           key: vd.discovery[{#NAME}]
           description: "One row when the container's product and version are known: its status-table items."
           item_prototypes:
-            - uuid: 631267e1fd7d496880646e967c1b9603
-              name: "Container {#NAME}: VersionDrift status table (raw)"
+            - uuid: 6501aed16da14e97b319cd9ae5b47df6
+              name: "Container {#VD.CONTAINER}: VersionDrift status table (raw)"
               type: HTTP_AGENT
-              key: vd.status.get[{#NAME}]
+              key: vd.status.get[{#NAME},{#VD.PRODUCT}]
               delay: "{$VD.STATUS.INTERVAL}"
               history: "0"
               value_type: TEXT
@@ -285,13 +294,13 @@ zabbix_export:
                 - tag: component
                   value: raw
                 - tag: container
-                  value: "{#NAME}"
+                  value: "{#VD.CONTAINER}"
                 - tag: product
                   value: "{#VD.PRODUCT}"
-            - uuid: 0bad3e03eee74a7fa1def7ad0efdede7
-              name: "Container {#NAME}: VersionDrift status"
+            - uuid: ca6d2302bd8b467d869a15ef23a386ef
+              name: "Container {#VD.CONTAINER}: VersionDrift status"
               type: DEPENDENT
-              key: vd.status[{#NAME}]
+              key: vd.status[{#NAME},{#VD.PRODUCT}]
               history: 30d
               value_type: CHAR
               description: critical, eol, update or ok as VersionDrift computes it with its default settings (CVSS 7.0); "version not in feed" when the feed has no such stable release of the product (a pre-release, a build of its own, a version newer than the last collection).
@@ -299,7 +308,7 @@ zabbix_export:
                 - tag: component
                   value: versiondrift
                 - tag: container
-                  value: "{#NAME}"
+                  value: "{#VD.CONTAINER}"
                 - tag: product
                   value: "{#VD.PRODUCT}"
               preprocessing:
@@ -310,11 +319,11 @@ zabbix_export:
                   parameters:
                     - 1d
               master_item:
-                key: vd.status.get[{#NAME}]
-            - uuid: 302358791eec49b6a16d31efdb0f0480
-              name: "Container {#NAME}: Track"
+                key: vd.status.get[{#NAME},{#VD.PRODUCT}]
+            - uuid: 800a5a01e58a47aaa25fb93ed8820650
+              name: "Container {#VD.CONTAINER}: Track"
               type: DEPENDENT
-              key: vd.track[{#NAME}]
+              key: vd.track[{#NAME},{#VD.PRODUCT}]
               history: 30d
               value_type: CHAR
               description: The release line the installed version belongs to.
@@ -327,11 +336,11 @@ zabbix_export:
                   parameters:
                     - 1d
               master_item:
-                key: vd.status.get[{#NAME}]
-            - uuid: daadc7de50864159a9bf6758c77716ee
-              name: "Container {#NAME}: Latest in track"
+                key: vd.status.get[{#NAME},{#VD.PRODUCT}]
+            - uuid: c3bfc4d8509945dc8093ad43f6c70f9b
+              name: "Container {#VD.CONTAINER}: Latest in track"
               type: DEPENDENT
-              key: vd.latest.track[{#NAME}]
+              key: vd.latest.track[{#NAME},{#VD.PRODUCT}]
               history: 30d
               value_type: CHAR
               description: The newest release of the installed version's track.
@@ -344,11 +353,11 @@ zabbix_export:
                   parameters:
                     - 1d
               master_item:
-                key: vd.status.get[{#NAME}]
-            - uuid: 9e87a0671b7947fdacaef111852638ef
-              name: "Container {#NAME}: Latest release"
+                key: vd.status.get[{#NAME},{#VD.PRODUCT}]
+            - uuid: f100f58ce6ca42a9975c516765be1c5c
+              name: "Container {#VD.CONTAINER}: Latest release"
               type: DEPENDENT
-              key: vd.latest[{#NAME}]
+              key: vd.latest[{#NAME},{#VD.PRODUCT}]
               history: 30d
               value_type: CHAR
               description: The newest stable release of the product, in any track.
@@ -361,11 +370,11 @@ zabbix_export:
                   parameters:
                     - 1d
               master_item:
-                key: vd.status.get[{#NAME}]
-            - uuid: d932fcadd7074a1caf79570eed8d5ba2
-              name: "Container {#NAME}: Newer releases in track"
+                key: vd.status.get[{#NAME},{#VD.PRODUCT}]
+            - uuid: 5a959ca7581e4ac0993ffc479d3faea7
+              name: "Container {#VD.CONTAINER}: Newer releases in track"
               type: DEPENDENT
-              key: vd.newer[{#NAME}]
+              key: vd.newer[{#NAME},{#VD.PRODUCT}]
               history: 90d
               trends: "0"
               value_type: UNSIGNED
@@ -379,11 +388,11 @@ zabbix_export:
                   parameters:
                     - 1d
               master_item:
-                key: vd.status.get[{#NAME}]
-            - uuid: 9800d6e240064639a69884437e58838d
-              name: "Container {#NAME}: New major available"
+                key: vd.status.get[{#NAME},{#VD.PRODUCT}]
+            - uuid: d1353e28d7d845ee848f03545fa0bab6
+              name: "Container {#VD.CONTAINER}: New major available"
               type: DEPENDENT
-              key: vd.major[{#NAME}]
+              key: vd.major[{#NAME},{#VD.PRODUCT}]
               history: 90d
               trends: "0"
               value_type: UNSIGNED
@@ -399,11 +408,11 @@ zabbix_export:
                   parameters:
                     - 1d
               master_item:
-                key: vd.status.get[{#NAME}]
-            - uuid: 09bf0fe4fc8f4edba6a9971a63405b4c
-              name: "Container {#NAME}: End of life"
+                key: vd.status.get[{#NAME},{#VD.PRODUCT}]
+            - uuid: 334eadda6c674e9caee9c4fd308f91ca
+              name: "Container {#VD.CONTAINER}: End of life"
               type: DEPENDENT
-              key: vd.eol[{#NAME}]
+              key: vd.eol[{#NAME},{#VD.PRODUCT}]
               history: 90d
               trends: "0"
               value_type: UNSIGNED
@@ -413,8 +422,8 @@ zabbix_export:
                 name: VersionDrift yes/no
               trigger_prototypes:
                 - uuid: bf25a54c2b724e4597ae8e9b432f6bfe
-                  expression: last(/VersionDrift/vd.eol[{#NAME}])=1
-                  name: "Container {#NAME}: {#VD.PRODUCT} {#VD.VERSION}: the release branch is end-of-life"
+                  expression: last(/VersionDrift/vd.eol[{#NAME},{#VD.PRODUCT}])=1
+                  name: "Container {#VD.CONTAINER}: {#VD.PRODUCT} {#VD.VERSION}: the release branch is end-of-life"
                   priority: AVERAGE
                   description: 'The vendor no longer supports the release branch of the installed version: move to a supported one. See the "End of life date" item.'
                   tags:
@@ -428,11 +437,11 @@ zabbix_export:
                   parameters:
                     - 1d
               master_item:
-                key: vd.status.get[{#NAME}]
-            - uuid: 5fed1d8ee82848d99cf02e2718a9aab9
-              name: "Container {#NAME}: End of life date"
+                key: vd.status.get[{#NAME},{#VD.PRODUCT}]
+            - uuid: aa6c4a2c83404af9843078886bebe18d
+              name: "Container {#VD.CONTAINER}: End of life date"
               type: DEPENDENT
-              key: vd.eol.date[{#NAME}]
+              key: vd.eol.date[{#NAME},{#VD.PRODUCT}]
               history: 30d
               value_type: CHAR
               description: When the installed version's release branch reaches (or reached) end of life; empty when unknown.
@@ -445,11 +454,11 @@ zabbix_export:
                   parameters:
                     - 1d
               master_item:
-                key: vd.status.get[{#NAME}]
-            - uuid: 6d22550d8daf48399926afeb15450eb5
-              name: "Container {#NAME}: Max CVSS"
+                key: vd.status.get[{#NAME},{#VD.PRODUCT}]
+            - uuid: a768ac1f321440aab9720f7fddd9d533
+              name: "Container {#VD.CONTAINER}: Max CVSS"
               type: DEPENDENT
-              key: vd.cvss.max[{#NAME}]
+              key: vd.cvss.max[{#NAME},{#VD.PRODUCT}]
               history: 90d
               trends: "0"
               value_type: FLOAT
@@ -463,11 +472,11 @@ zabbix_export:
                   parameters:
                     - 1d
               master_item:
-                key: vd.status.get[{#NAME}]
-            - uuid: d698a9875d2043899854935a4878db37
-              name: "Container {#NAME}: Advisories in CISA KEV"
+                key: vd.status.get[{#NAME},{#VD.PRODUCT}]
+            - uuid: 4b9d82c8db9b4bcab924976ce48d9b81
+              name: "Container {#VD.CONTAINER}: Advisories in CISA KEV"
               type: DEPENDENT
-              key: vd.kev[{#NAME}]
+              key: vd.kev[{#NAME},{#VD.PRODUCT}]
               history: 90d
               trends: "0"
               value_type: UNSIGNED
@@ -481,11 +490,11 @@ zabbix_export:
                   parameters:
                     - 1d
               master_item:
-                key: vd.status.get[{#NAME}]
-            - uuid: d7c7ea4f9c364192bcabe586c0106df4
-              name: "Container {#NAME}: Advisories"
+                key: vd.status.get[{#NAME},{#VD.PRODUCT}]
+            - uuid: e13dfbd3e1084e78a2d1fd2863ebac7c
+              name: "Container {#VD.CONTAINER}: Advisories"
               type: DEPENDENT
-              key: vd.vulns[{#NAME}]
+              key: vd.vulns[{#NAME},{#VD.PRODUCT}]
               history: 90d
               trends: "0"
               value_type: UNSIGNED
@@ -493,14 +502,14 @@ zabbix_export:
               tags: *a2
               trigger_prototypes:
                 - uuid: 70ab4df512134d5fbceb604b121293e6
-                  expression: last(/VersionDrift/vd.vulns[{#NAME}])>0
-                  name: "Container {#NAME}: {#VD.PRODUCT} {#VD.VERSION} is affected by known vulnerabilities"
+                  expression: last(/VersionDrift/vd.vulns[{#NAME},{#VD.PRODUCT}])>0
+                  name: "Container {#VD.CONTAINER}: {#VD.PRODUCT} {#VD.VERSION} is affected by known vulnerabilities"
                   opdata: "Advisories: {ITEM.LASTVALUE1}"
                   priority: WARNING
                   description: Advisories below the CVSS threshold affect the installed version. The "Worst advisory" item names the worst one and the release that fixes it.
                   dependencies:
-                    - name: 'Container {#NAME}: {#VD.PRODUCT} {#VD.VERSION} is affected by a vulnerability with CVSS ≥ {$VD.CVSS.HIGH:"{#NAME}"} or in CISA KEV'
-                      expression: (last(/VersionDrift/vd.cvss.max[{#NAME}])>={$VD.CVSS.HIGH:"{#NAME}"} or last(/VersionDrift/vd.kev[{#NAME}])>0) and length(last(/VersionDrift/vd.worst[{#NAME}]))>0
+                    - name: 'Container {#VD.CONTAINER}: {#VD.PRODUCT} {#VD.VERSION} is affected by a vulnerability with CVSS ≥ {$VD.CVSS.HIGH:"{#VD.CONTAINER}"} or in CISA KEV'
+                      expression: (last(/VersionDrift/vd.cvss.max[{#NAME},{#VD.PRODUCT}])>={$VD.CVSS.HIGH:"{#VD.CONTAINER}"} or last(/VersionDrift/vd.kev[{#NAME},{#VD.PRODUCT}])>0) and length(last(/VersionDrift/vd.worst[{#NAME},{#VD.PRODUCT}]))>0
                   tags:
                     - tag: scope
                       value: security
@@ -512,11 +521,11 @@ zabbix_export:
                   parameters:
                     - 1d
               master_item:
-                key: vd.status.get[{#NAME}]
-            - uuid: e930b531ae2d4e8e905556fd33b34c8f
-              name: "Container {#NAME}: Advisories: critical"
+                key: vd.status.get[{#NAME},{#VD.PRODUCT}]
+            - uuid: cb52d2a1a78b4e909d6ef33aa7a65ebe
+              name: "Container {#VD.CONTAINER}: Advisories: critical"
               type: DEPENDENT
-              key: vd.vulns.critical[{#NAME}]
+              key: vd.vulns.critical[{#NAME},{#VD.PRODUCT}]
               history: 90d
               trends: "0"
               value_type: UNSIGNED
@@ -530,11 +539,11 @@ zabbix_export:
                   parameters:
                     - 1d
               master_item:
-                key: vd.status.get[{#NAME}]
-            - uuid: 2c6ef0eaf65c492db1f661489a1b59c7
-              name: "Container {#NAME}: Advisories: high"
+                key: vd.status.get[{#NAME},{#VD.PRODUCT}]
+            - uuid: 6a7f99e25bd941dd9d9b3627b8ec9586
+              name: "Container {#VD.CONTAINER}: Advisories: high"
               type: DEPENDENT
-              key: vd.vulns.high[{#NAME}]
+              key: vd.vulns.high[{#NAME},{#VD.PRODUCT}]
               history: 90d
               trends: "0"
               value_type: UNSIGNED
@@ -548,11 +557,11 @@ zabbix_export:
                   parameters:
                     - 1d
               master_item:
-                key: vd.status.get[{#NAME}]
-            - uuid: 179e4478c2fa40dda000f0948b6135b2
-              name: "Container {#NAME}: Advisories: medium"
+                key: vd.status.get[{#NAME},{#VD.PRODUCT}]
+            - uuid: 00abe1cdc2a34282a15eda930b3af404
+              name: "Container {#VD.CONTAINER}: Advisories: medium"
               type: DEPENDENT
-              key: vd.vulns.medium[{#NAME}]
+              key: vd.vulns.medium[{#NAME},{#VD.PRODUCT}]
               history: 90d
               trends: "0"
               value_type: UNSIGNED
@@ -566,11 +575,11 @@ zabbix_export:
                   parameters:
                     - 1d
               master_item:
-                key: vd.status.get[{#NAME}]
-            - uuid: 0626c434d5914204a61fb1493c891eef
-              name: "Container {#NAME}: Advisories: low"
+                key: vd.status.get[{#NAME},{#VD.PRODUCT}]
+            - uuid: d4cc28e32dec44848fa07b36b3912f84
+              name: "Container {#VD.CONTAINER}: Advisories: low"
               type: DEPENDENT
-              key: vd.vulns.low[{#NAME}]
+              key: vd.vulns.low[{#NAME},{#VD.PRODUCT}]
               history: 90d
               trends: "0"
               value_type: UNSIGNED
@@ -584,11 +593,11 @@ zabbix_export:
                   parameters:
                     - 1d
               master_item:
-                key: vd.status.get[{#NAME}]
-            - uuid: 90d1f09f0123454ab941399e4495af82
-              name: "Container {#NAME}: Worst advisory"
+                key: vd.status.get[{#NAME},{#VD.PRODUCT}]
+            - uuid: 174d8c5d1ac64548a76955f4a4bb76eb
+              name: "Container {#VD.CONTAINER}: Worst advisory"
               type: DEPENDENT
-              key: vd.worst[{#NAME}]
+              key: vd.worst[{#NAME},{#VD.PRODUCT}]
               history: 30d
               value_type: TEXT
               description: "The worst advisory affecting the installed version (KEV first, then the highest CVSS): id, severity, score and the release that fixes this version, with its link."
@@ -601,11 +610,11 @@ zabbix_export:
                   parameters:
                     - 1d
               master_item:
-                key: vd.status.get[{#NAME}]
-            - uuid: b7a4948aedd348b099f2adbeb5c134bd
-              name: "Container {#NAME}: Other advisories"
+                key: vd.status.get[{#NAME},{#VD.PRODUCT}]
+            - uuid: d64d85e45d3a492ba8ab95c167775c9d
+              name: "Container {#VD.CONTAINER}: Other advisories"
               type: DEPENDENT
-              key: vd.others[{#NAME}]
+              key: vd.others[{#NAME},{#VD.PRODUCT}]
               history: 30d
               value_type: TEXT
               description: The other affecting advisories, worst first, at most 10.
@@ -618,11 +627,11 @@ zabbix_export:
                   parameters:
                     - 1d
               master_item:
-                key: vd.status.get[{#NAME}]
-            - uuid: 3f97bc55a64e46fcb711690308236248
-              name: "Container {#NAME}: Product data stale"
+                key: vd.status.get[{#NAME},{#VD.PRODUCT}]
+            - uuid: 5968cc7666564bff809a2d5131ed72ae
+              name: "Container {#VD.CONTAINER}: Product data stale"
               type: DEPENDENT
-              key: vd.stale[{#NAME}]
+              key: vd.stale[{#NAME},{#VD.PRODUCT}]
               history: 90d
               trends: "0"
               value_type: UNSIGNED
@@ -632,8 +641,8 @@ zabbix_export:
                 name: VersionDrift yes/no
               trigger_prototypes:
                 - uuid: d158956e74084b54988777cba3a99114
-                  expression: last(/VersionDrift/vd.stale[{#NAME}])=1
-                  name: "Container {#NAME}: VersionDrift has no fresh data on {#VD.PRODUCT}"
+                  expression: last(/VersionDrift/vd.stale[{#NAME},{#VD.PRODUCT}])=1
+                  name: "Container {#VD.CONTAINER}: VersionDrift has no fresh data on {#VD.PRODUCT}"
                   priority: INFO
                   description: "The product's sources failed in the last collections: new releases and advisories may be missing. See https://versiondrift.dev/status."
                   tags:
@@ -647,32 +656,32 @@ zabbix_export:
                   parameters:
                     - 1d
               master_item:
-                key: vd.status.get[{#NAME}]
+                key: vd.status.get[{#NAME},{#VD.PRODUCT}]
           trigger_prototypes:
             - uuid: 7e2ab95b7a394ca2b6500de3f78273c1
-              expression: (last(/VersionDrift/vd.cvss.max[{#NAME}])>={$VD.CVSS.HIGH:"{#NAME}"} or last(/VersionDrift/vd.kev[{#NAME}])>0) and length(last(/VersionDrift/vd.worst[{#NAME}]))>0
-              name: 'Container {#NAME}: {#VD.PRODUCT} {#VD.VERSION} is affected by a vulnerability with CVSS ≥ {$VD.CVSS.HIGH:"{#NAME}"} or in CISA KEV'
+              expression: (last(/VersionDrift/vd.cvss.max[{#NAME},{#VD.PRODUCT}])>={$VD.CVSS.HIGH:"{#VD.CONTAINER}"} or last(/VersionDrift/vd.kev[{#NAME},{#VD.PRODUCT}])>0) and length(last(/VersionDrift/vd.worst[{#NAME},{#VD.PRODUCT}]))>0
+              name: 'Container {#VD.CONTAINER}: {#VD.PRODUCT} {#VD.VERSION} is affected by a vulnerability with CVSS ≥ {$VD.CVSS.HIGH:"{#VD.CONTAINER}"} or in CISA KEV'
               opdata: "Max CVSS: {ITEM.LASTVALUE1}, KEV: {ITEM.LASTVALUE2}, worst: {ITEM.LASTVALUE3}"
               priority: HIGH
-              description: 'An advisory with a CVSS score at or above {$VD.CVSS.HIGH}, or one known to be exploited (CISA KEV), affects the installed version. Update to the release named in "fixed in". The threshold can be set per container: the VD.CVSS.HIGH macro with the container name as context.'
+              description: 'An advisory with a CVSS score at or above {$VD.CVSS.HIGH}, or one known to be exploited (CISA KEV), affects the installed version. Update to the release named in "fixed in". The threshold can be set per container: the VD.CVSS.HIGH macro with the container name (no leading slash) as context.'
               tags:
                 - tag: scope
                   value: security
             - uuid: 68b5d998f1f645f08ae18e2ea8f0f8f8
-              expression: last(/VersionDrift/vd.newer[{#NAME}])>0 and {$VD.UPDATE.ALERT:"{#NAME}"}=1 and length(last(/VersionDrift/vd.latest.track[{#NAME}]))>0
-              name: "Container {#NAME}: {#VD.PRODUCT} {#VD.VERSION}: an update is available in its track"
+              expression: last(/VersionDrift/vd.newer[{#NAME},{#VD.PRODUCT}])>0 and {$VD.UPDATE.ALERT:"{#VD.CONTAINER}"}=1 and length(last(/VersionDrift/vd.latest.track[{#NAME},{#VD.PRODUCT}]))>0
+              name: "Container {#VD.CONTAINER}: {#VD.PRODUCT} {#VD.VERSION}: an update is available in its track"
               opdata: "Newer releases: {ITEM.LASTVALUE1}, latest: {ITEM.LASTVALUE2}"
               priority: INFO
-              description: Newer releases exist in the installed version's track. Silence it for one container by setting the VD.UPDATE.ALERT macro with the container name as context to 0 (vulnerabilities and end of life still alert).
+              description: Newer releases exist in the installed version's track. Silence it for one container by setting the VD.UPDATE.ALERT macro with the container name (no leading slash) as context to 0 (vulnerabilities and end of life still alert).
               tags:
                 - tag: scope
                   value: notice
             - uuid: a29ee179071642ad89f7c7a78280bc96
-              expression: last(/VersionDrift/vd.major[{#NAME}])=1 and {$VD.MAJOR.ALERT:"{#NAME}"}=1 and length(last(/VersionDrift/vd.latest[{#NAME}]))>0
-              name: "Container {#NAME}: {#VD.PRODUCT}: a new major release is available"
+              expression: last(/VersionDrift/vd.major[{#NAME},{#VD.PRODUCT}])=1 and {$VD.MAJOR.ALERT:"{#VD.CONTAINER}"}=1 and length(last(/VersionDrift/vd.latest[{#NAME},{#VD.PRODUCT}]))>0
+              name: "Container {#VD.CONTAINER}: {#VD.PRODUCT}: a new major release is available"
               opdata: "Latest: {ITEM.LASTVALUE2}"
               priority: INFO
-              description: A newer release line than the installed one exists. Silence it for one container by setting the VD.MAJOR.ALERT macro with the container name as context to 0, or for all by setting the macro itself to 0.
+              description: A newer release line than the installed one exists. Silence it for one container by setting the VD.MAJOR.ALERT macro with the container name (no leading slash) as context to 0, or for all by setting the macro itself to 0.
               tags:
                 - tag: scope
                   value: notice
@@ -724,10 +733,10 @@ zabbix_export:
           description: 'Your own images, as JSON: {"registry.example.com/team/n8n": "n8n", "acme/pg": {"product": "postgresql", "env": {"name": "PG_VERSION", "regex": "^(\\d+\\.\\d+)"}}} — an images.json entry (product, label, env, tag) or just the product id. Takes precedence over the built-in table.'
         - macro: "{$VD.LLD.FILTER.NAME.MATCHES}"
           value: .*
-          description: Discover containers whose name matches this regex.
+          description: Discover containers whose name (without the leading slash) matches this regex.
         - macro: "{$VD.LLD.FILTER.NAME.NOT_MATCHES}"
           value: CHANGE_IF_NEEDED
-          description: Skip containers whose name matches this regex.
+          description: Skip containers whose name (without the leading slash) matches this regex.
         - macro: "{$VD.CONTAINER.INTERVAL}"
           value: 15m
           description: How often the container's image and version are read.

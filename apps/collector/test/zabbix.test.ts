@@ -35,7 +35,8 @@ const scriptOf = (item: Obj | undefined) => {
 const itemByKey = (key: string) => allItems.find((i) => i.key === key);
 const MAPPING = scriptOf(itemByKey('docker.container_info[{#NAME},full]'));
 const DISCOVERY = scriptOf(rules[1]);
-const STATUS = scriptOf(itemByKey('vd.status.get[{#NAME}]'));
+const STATUS = scriptOf(itemByKey('vd.status.get[{#NAME},{#VD.PRODUCT}]'));
+const CONTAINERS = scriptOf(rules[0]);
 
 /** Runs a preprocessing script as Zabbix does: the body of a function of `value`, macros already resolved. */
 function run(script: string, value: string, macros: Record<string, string> = {}): unknown {
@@ -84,7 +85,7 @@ describe('Zabbix template', () => {
 
   it('keeps one-item triggers in their item and the others in the discovery rule', () => {
     const keysIn = (expression: string) =>
-      [...expression.matchAll(/\/VersionDrift\/([^,)]+)/g)].map((m) => m[1]);
+      [...expression.matchAll(/\/VersionDrift\/([^[,)]+(?:\[[^\]]*\])?)/g)].map((m) => m[1]);
     for (const item of allItems)
       for (const trigger of [
         ...((item.triggers ?? []) as Obj[]),
@@ -95,6 +96,25 @@ describe('Zabbix template', () => {
     expect(multi.length).toBe(3);
     for (const trigger of multi)
       expect(new Set(keysIn(trigger.expression as string)).size).toBeGreaterThan(1);
+  });
+
+  it("gives the product discovery's prototypes keys with its own macro", () => {
+    // Zabbix resolves the parent's {#NAME} first and refuses a nested prototype whose key has no LLD macro left.
+    const nested = rules[1]!.item_prototypes.map((i) => i.key as string);
+    expect(nested.length).toBeGreaterThan(10);
+    for (const key of nested) expect(key).toContain('{#VD.PRODUCT}');
+    for (const trigger of rules[1]!.trigger_prototypes ?? [])
+      for (const m of (trigger.expression as string).matchAll(/\/VersionDrift\/([^(]+?\])/g))
+        expect(nested).toContain(m[1]);
+  });
+
+  it('names containers without the slash the agent gives them', () => {
+    expect(run(CONTAINERS, '[{"{#ID}":"abc","{#NAME}":"/n8n"}]')).toEqual([
+      { '{#ID}': 'abc', '{#NAME}': '/n8n', '{#VD.CONTAINER}': 'n8n' },
+    ]);
+    expect(run(CONTAINERS, '{"data":[{"{#NAME}":"/db"}]}')).toEqual([
+      { '{#NAME}': '/db', '{#VD.CONTAINER}': 'db' },
+    ]);
   });
 
   it('uses keys of its own next to "Docker by Zabbix agent 2"', () => {

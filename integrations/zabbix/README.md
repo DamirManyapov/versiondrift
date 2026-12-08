@@ -17,8 +17,9 @@ next to "Docker by Zabbix agent 2".
 
 ## How it works
 
-1. **Containers discovery** `docker.containers.discovery["false"]` (every 15 min): running containers, filtered by
-   `{$VD.LLD.FILTER.NAME.MATCHES}` / `{$VD.LLD.FILTER.NAME.NOT_MATCHES}`.
+1. **Containers discovery** `docker.containers.discovery["false"]` (every 15 min): running containers. The agent
+   names them as Docker does, `/n8n`; the template adds `{#VD.CONTAINER}`, the name without the slash, used in item
+   names, tags, the filter (`{$VD.LLD.FILTER.NAME.MATCHES}` / `{$VD.LLD.FILTER.NAME.NOT_MATCHES}`) and macro contexts.
 2. Per container, `docker.container_info[<name>,full]` (every `{$VD.CONTAINER.INTERVAL}`) is reduced at once by a
    preprocessing script to `{image, name, product, version, source}`:
    - the image reference is normalized as in `images.json` (no tag or digest, no `docker.io/`, no `library/`) and
@@ -27,7 +28,8 @@ next to "Docker by Zabbix agent 2".
      regex, else the tag itself when it starts with a digit), a leading `v` stripped.
    Items: *Image*, *VersionDrift product*, *Installed version*, *Version source*.
 3. **Product discovery** (nested, dependent on that item): one row with `{#VD.PRODUCT}` and `{#VD.VERSION}` when both
-   are known. A new version updates the row in place: same items, same history.
+   are known. Its item keys carry the container and the product (`vd.status[/n8n,n8n]`: Zabbix wants a macro of the
+   nested rule in them), not the version: a new version updates the items in place, history kept.
 4. Per mapped container, an HTTP item fetches `{$VD.FEED.URL}/status/{#VD.PRODUCT}.json` (every
    `{$VD.STATUS.INTERVAL}`, 1 h: a few kB compressed, cached by the CDN; a new version gets its verdict at the next
    fetch) and keeps only the verdict on `{#VD.VERSION}`. Dependent items: *VersionDrift status*, *Track*, *Latest in
@@ -51,8 +53,8 @@ The status table format is in `docs/03-feed-format.md` ("status/<id>.json").
 ### Coexisting with "Docker by Zabbix agent 2"
 
 Zabbix requires item keys to be unique per host. The stock template uses `docker.containers.discovery[false]` and
-`docker.container_info["<name>",full]`; this one uses `docker.containers.discovery["false"]` and
-`docker.container_info[<name>,full]`. The agent reads both spellings the same, Zabbix sees different keys, so both
+`docker.container_info["/n8n",full]`; this one uses `docker.containers.discovery["false"]` and
+`docker.container_info[/n8n,full]`. The agent reads both spellings the same, Zabbix sees different keys, so both
 templates can be linked to one host. The cost is a second `container_info` call per container every 15 minutes.
 
 ### The container's environment
@@ -75,7 +77,8 @@ configuration, and the item keeps no history (`history: 0`), so the raw value is
 
 A container held back on purpose (TimescaleDB that the application does not support beyond 2.29 yet): set
 `{$VD.UPDATE.ALERT:"timescaledb"}` and `{$VD.MAJOR.ALERT:"timescaledb"}` to `0` on the host; vulnerabilities and end of
-life still alert. The context is the container name; a regex context (`{$VD.UPDATE.ALERT:regex:"^timescale"}`) works too.
+life still alert. The context is the container name without the leading slash (`timescaledb`, not `/timescaledb`); a
+regex context (`{$VD.UPDATE.ALERT:regex:"^timescale"}`) works too.
 
 ## Macros
 

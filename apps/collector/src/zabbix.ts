@@ -149,6 +149,16 @@ return JSON.stringify({
   others: v ? v.others.join(', ') : ''
 });`;
 
+/**
+ * The agent names containers as Docker does, "/n8n": {#VD.CONTAINER} is the name without the slash, for item names,
+ * tags, the name filter and macro contexts ({$VD.UPDATE.ALERT:"n8n"}). Keys keep {#NAME}, the name the agent reads.
+ */
+export const CONTAINERS_SCRIPT = String.raw`var rows = JSON.parse(value);
+if (rows && !(rows instanceof Array) && rows.data instanceof Array) rows = rows.data;
+for (var i = 0; i < rows.length; i++)
+  rows[i]['{' + '#VD.CONTAINER}'] = String(rows[i]['{' + '#NAME}']).replace(/^\//, '');
+return JSON.stringify(rows);`;
+
 const FEED_SCRIPT = String.raw`return Math.floor(Date.parse(value) / 1000);`;
 
 export function mappingScript(images: Images): string {
@@ -163,10 +173,10 @@ const heartbeat = (period: string) => ({ type: 'DISCARD_UNCHANGED_HEARTBEAT', pa
 const tags = (...pairs: [string, string][]) => pairs.map(([tag, value]) => ({ tag, value }));
 const YES_NO = 'VersionDrift yes/no';
 
-const CONTAINER_TAGS = tags(['component', 'versiondrift'], ['container', '{#NAME}']);
+const CONTAINER_TAGS = tags(['component', 'versiondrift'], ['container', '{#VD.CONTAINER}']);
 const PRODUCT_TAGS = tags(
   ['component', 'versiondrift'],
-  ['container', '{#NAME}'],
+  ['container', '{#VD.CONTAINER}'],
   ['product', '{#VD.PRODUCT}'],
 );
 
@@ -193,14 +203,20 @@ function dependent(
   };
 }
 
+/** Keys of the containers discovery's prototypes. */
 const vk = (base: string) => `${base}[{#NAME}]`;
+/**
+ * Keys of the product discovery's prototypes: Zabbix wants a macro of the nested rule itself in them (the parent's
+ * {#NAME} is resolved before). A container that changes product gets new items; a new version keeps them.
+ */
+const pk = (base: string) => `${base}[{#NAME},{#VD.PRODUCT}]`;
 const ref = (key: string) => `/${T}/${key}`;
 
 export function zabbixTemplate(images: Images): string {
   const DISCOVERY = 'docker.containers.discovery["false"]';
   const INFO = 'docker.container_info[{#NAME},full]';
-  const STATUS = vk('vd.status.get');
-  const CONTAINER = 'Container {#NAME}';
+  const STATUS = pk('vd.status.get');
+  const CONTAINER = 'Container {#VD.CONTAINER}';
   const PV = '{#VD.PRODUCT} {#VD.VERSION}';
 
   const containerItems: Obj[] = [
@@ -214,7 +230,7 @@ export function zabbixTemplate(images: Images): string {
       description:
         'The container\'s configuration from Zabbix agent 2, reduced at once to image, product and version. Its environment (passwords included) is read for one variable only, when the image table names it, and never stored: the item keeps no history.\n\nThe key differs from "Docker by Zabbix agent 2" (docker.container_info["<name>",full]) only by the quotes, so both templates can be linked to one host.',
       preprocessing: [js(mappingScript(images))],
-      tags: tags(['component', 'raw'], ['container', '{#NAME}']),
+      tags: tags(['component', 'raw'], ['container', '{#VD.CONTAINER}']),
     },
     dependent(
       INFO,
@@ -262,13 +278,13 @@ export function zabbixTemplate(images: Images): string {
     description: string,
     extra: Obj = {},
   ) =>
-    dependent(STATUS, vk(key), `${CONTAINER}: ${name}`, valueType, path, description, {
+    dependent(STATUS, pk(key), `${CONTAINER}: ${name}`, valueType, path, description, {
       tags: PRODUCT_TAGS,
       ...extra,
     });
 
-  const HIGH = `${CONTAINER}: ${PV} is affected by a vulnerability with CVSS ≥ {$VD.CVSS.HIGH:"{#NAME}"} or in CISA KEV`;
-  const HIGH_EXPRESSION = `(last(${ref(vk('vd.cvss.max'))})>={$VD.CVSS.HIGH:"{#NAME}"} or last(${ref(vk('vd.kev'))})>0) and length(last(${ref(vk('vd.worst'))}))>0`;
+  const HIGH = `${CONTAINER}: ${PV} is affected by a vulnerability with CVSS ≥ {$VD.CVSS.HIGH:"{#VD.CONTAINER}"} or in CISA KEV`;
+  const HIGH_EXPRESSION = `(last(${ref(pk('vd.cvss.max'))})>={$VD.CVSS.HIGH:"{#VD.CONTAINER}"} or last(${ref(pk('vd.kev'))})>0) and length(last(${ref(pk('vd.worst'))}))>0`;
 
   const productItems: Obj[] = [
     {
@@ -284,7 +300,7 @@ export function zabbixTemplate(images: Images): string {
       description:
         'The verdict on every stable release of {#VD.PRODUCT} (v1/status/{#VD.PRODUCT}.json), reduced to the one on {#VD.VERSION}.',
       preprocessing: [js(STATUS_SCRIPT)],
-      tags: tags(['component', 'raw'], ['container', '{#NAME}'], ['product', '{#VD.PRODUCT}']),
+      tags: tags(['component', 'raw'], ['container', '{#VD.CONTAINER}'], ['product', '{#VD.PRODUCT}']),
     },
     s(
       'vd.status',
@@ -334,7 +350,7 @@ export function zabbixTemplate(images: Images): string {
         trigger_prototypes: [
           {
             uuid: zabbixUuid('trigger:eol'),
-            expression: `last(${ref(vk('vd.eol'))})=1`,
+            expression: `last(${ref(pk('vd.eol'))})=1`,
             name: `${CONTAINER}: ${PV}: the release branch is end-of-life`,
             priority: 'AVERAGE',
             description:
@@ -375,7 +391,7 @@ export function zabbixTemplate(images: Images): string {
         trigger_prototypes: [
           {
             uuid: zabbixUuid('trigger:vulns'),
-            expression: `last(${ref(vk('vd.vulns'))})>0`,
+            expression: `last(${ref(pk('vd.vulns'))})>0`,
             name: `${CONTAINER}: ${PV} is affected by known vulnerabilities`,
             opdata: 'Advisories: {ITEM.LASTVALUE1}',
             priority: 'WARNING',
@@ -434,7 +450,7 @@ export function zabbixTemplate(images: Images): string {
         trigger_prototypes: [
           {
             uuid: zabbixUuid('trigger:stale'),
-            expression: `last(${ref(vk('vd.stale'))})=1`,
+            expression: `last(${ref(pk('vd.stale'))})=1`,
             name: `${CONTAINER}: VersionDrift has no fresh data on {#VD.PRODUCT}`,
             priority: 'INFO',
             description:
@@ -454,27 +470,27 @@ export function zabbixTemplate(images: Images): string {
       opdata: 'Max CVSS: {ITEM.LASTVALUE1}, KEV: {ITEM.LASTVALUE2}, worst: {ITEM.LASTVALUE3}',
       priority: 'HIGH',
       description:
-        'An advisory with a CVSS score at or above {$VD.CVSS.HIGH}, or one known to be exploited (CISA KEV), affects the installed version. Update to the release named in "fixed in". The threshold can be set per container: the VD.CVSS.HIGH macro with the container name as context.',
+        'An advisory with a CVSS score at or above {$VD.CVSS.HIGH}, or one known to be exploited (CISA KEV), affects the installed version. Update to the release named in "fixed in". The threshold can be set per container: the VD.CVSS.HIGH macro with the container name (no leading slash) as context.',
       tags: tags(['scope', 'security']),
     },
     {
       uuid: zabbixUuid('trigger:update'),
-      expression: `last(${ref(vk('vd.newer'))})>0 and {$VD.UPDATE.ALERT:"{#NAME}"}=1 and length(last(${ref(vk('vd.latest.track'))}))>0`,
+      expression: `last(${ref(pk('vd.newer'))})>0 and {$VD.UPDATE.ALERT:"{#VD.CONTAINER}"}=1 and length(last(${ref(pk('vd.latest.track'))}))>0`,
       name: `${CONTAINER}: ${PV}: an update is available in its track`,
       opdata: 'Newer releases: {ITEM.LASTVALUE1}, latest: {ITEM.LASTVALUE2}',
       priority: 'INFO',
       description:
-        "Newer releases exist in the installed version's track. Silence it for one container by setting the VD.UPDATE.ALERT macro with the container name as context to 0 (vulnerabilities and end of life still alert).",
+        "Newer releases exist in the installed version's track. Silence it for one container by setting the VD.UPDATE.ALERT macro with the container name (no leading slash) as context to 0 (vulnerabilities and end of life still alert).",
       tags: tags(['scope', 'notice']),
     },
     {
       uuid: zabbixUuid('trigger:major'),
-      expression: `last(${ref(vk('vd.major'))})=1 and {$VD.MAJOR.ALERT:"{#NAME}"}=1 and length(last(${ref(vk('vd.latest'))}))>0`,
+      expression: `last(${ref(pk('vd.major'))})=1 and {$VD.MAJOR.ALERT:"{#VD.CONTAINER}"}=1 and length(last(${ref(pk('vd.latest'))}))>0`,
       name: `${CONTAINER}: {#VD.PRODUCT}: a new major release is available`,
       opdata: 'Latest: {ITEM.LASTVALUE2}',
       priority: 'INFO',
       description:
-        'A newer release line than the installed one exists. Silence it for one container by setting the VD.MAJOR.ALERT macro with the container name as context to 0, or for all by setting the macro itself to 0.',
+        'A newer release line than the installed one exists. Silence it for one container by setting the VD.MAJOR.ALERT macro with the container name (no leading slash) as context to 0, or for all by setting the macro itself to 0.',
       tags: tags(['scope', 'notice']),
     },
   ];
@@ -542,13 +558,18 @@ export function zabbixTemplate(images: Images): string {
         filter: {
           evaltype: 'AND',
           conditions: [
-            { macro: '{#NAME}', value: '{$VD.LLD.FILTER.NAME.MATCHES}' },
-            { macro: '{#NAME}', value: '{$VD.LLD.FILTER.NAME.NOT_MATCHES}', operator: 'NOT_MATCHES_REGEX' },
+            { macro: '{#VD.CONTAINER}', value: '{$VD.LLD.FILTER.NAME.MATCHES}' },
+            {
+              macro: '{#VD.CONTAINER}',
+              value: '{$VD.LLD.FILTER.NAME.NOT_MATCHES}',
+              operator: 'NOT_MATCHES_REGEX',
+            },
           ],
         },
         description:
           'Running containers. The key differs from the one of "Docker by Zabbix agent 2" (docker.containers.discovery[false]) only by the quotes, so both templates can be linked to one host.',
         item_prototypes: containerItems,
+        preprocessing: [js(CONTAINERS_SCRIPT)],
       },
       {
         uuid: zabbixUuid('discovery:vd.discovery'),
@@ -603,12 +624,12 @@ export function zabbixTemplate(images: Images): string {
       {
         macro: '{$VD.LLD.FILTER.NAME.MATCHES}',
         value: '.*',
-        description: 'Discover containers whose name matches this regex.',
+        description: 'Discover containers whose name (without the leading slash) matches this regex.',
       },
       {
         macro: '{$VD.LLD.FILTER.NAME.NOT_MATCHES}',
         value: 'CHANGE_IF_NEEDED',
-        description: 'Skip containers whose name matches this regex.',
+        description: 'Skip containers whose name (without the leading slash) matches this regex.',
       },
       {
         macro: '{$VD.CONTAINER.INTERVAL}',
