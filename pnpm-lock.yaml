@@ -235,10 +235,16 @@ importers:
       commander:
         specifier: ^14.0.3
         version: 14.0.3
+      yaml:
+        specifier: ^2.9.1
+        version: 2.9.1
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
         version: 22.20.4
+      acorn:
+        specifier: ^8.18.0
+        version: 8.18.0
       typescript:
         specifier: 'catalog:'
         version: 6.0.3

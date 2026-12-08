@@ -1,0 +1,744 @@
+zabbix_export:
+  version: "8.0"
+  template_groups:
+    - uuid: a571c0d144b14fd4a87a9d9b2aa9fcd6
+      name: Templates/Applications
+  templates:
+    - uuid: 7ba8289382294371ac362e26e13452e3
+      template: VersionDrift
+      name: VersionDrift
+      description: |-
+        How far the software in your Docker containers has drifted from upstream: for each container whose image VersionDrift knows, the installed version, the latest release, the advisories that affect it (CVSS, CISA KEV) and the end of life of its branch — from the VersionDrift feed (https://versiondrift.dev).
+
+        Needs Zabbix agent 2 with access to the Docker socket (as "Docker by Zabbix agent 2", with which it can be linked together) and a Zabbix server or proxy that reaches the feed (the VD.FEED.URL macro). Setup and macros: https://github.com/DamirManyapov/versiondrift/tree/main/integrations/zabbix
+
+        Generated from the VersionDrift modules: 77 images.
+      vendor:
+        name: VersionDrift
+        version: 8.0-1
+      groups:
+        - name: Templates/Applications
+      items:
+        - uuid: c326f88a1e5b4bb2bc071514a3a70fa3
+          name: "VersionDrift: feed index (raw)"
+          type: HTTP_AGENT
+          key: vd.feed.get
+          delay: 1h
+          history: "0"
+          value_type: TEXT
+          timeout: 15s
+          url: "{$VD.FEED.URL}/index.json"
+          description: The feed index, only for its date.
+          tags:
+            - tag: component
+              value: raw
+        - uuid: 3a1f77c8f34e400696ce2e669e381c88
+          name: "VersionDrift: feed generated at"
+          type: DEPENDENT
+          key: vd.feed.generated
+          history: 30d
+          trends: "0"
+          units: unixtime
+          description: When the feed was last generated (daily on feed.versiondrift.dev; through a self-hosted mirror, the feed it last synced).
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.generatedAt
+            - type: JAVASCRIPT
+              parameters:
+                - return Math.floor(Date.parse(value) / 1000);
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 6h
+          master_item:
+            key: vd.feed.get
+          tags:
+            - tag: component
+              value: versiondrift
+          triggers:
+            - uuid: 804ca9d68450468b869617cff7f0a34f
+              expression: fuzzytime(/VersionDrift/vd.feed.generated,{$VD.FEED.STALE})=0 or nodata(/VersionDrift/vd.feed.generated,{$VD.FEED.STALE})=1
+              name: "VersionDrift: the feed is not updated for more than {$VD.FEED.STALE} or is unavailable"
+              opdata: "Generated: {ITEM.LASTVALUE1}"
+              priority: WARNING
+              description: Verdicts are only as fresh as the feed. Check that the server reaches {$VD.FEED.URL}, and https://versiondrift.dev/status (or the self-hosted instance's feed sync).
+              tags:
+                - tag: scope
+                  value: availability
+      discovery_rules:
+        - uuid: 631f28b0af6b4c9caa5ed349a9836249
+          name: "VersionDrift: containers discovery"
+          key: docker.containers.discovery["false"]
+          delay: 15m
+          filter:
+            evaltype: AND
+            conditions:
+              - macro: "{#NAME}"
+                value: "{$VD.LLD.FILTER.NAME.MATCHES}"
+              - macro: "{#NAME}"
+                value: "{$VD.LLD.FILTER.NAME.NOT_MATCHES}"
+                operator: NOT_MATCHES_REGEX
+          description: Running containers. The key differs from the one of "Docker by Zabbix agent 2" (docker.containers.discovery[false]) only by the quotes, so both templates can be linked to one host.
+          item_prototypes:
+            - uuid: 100bb3fbee0c4bfd933979302deb92b2
+              name: "Container {#NAME}: VersionDrift mapping (raw)"
+              key: docker.container_info[{#NAME},full]
+              delay: "{$VD.CONTAINER.INTERVAL}"
+              history: "0"
+              value_type: TEXT
+              description: |-
+                The container's configuration from Zabbix agent 2, reduced at once to image, product and version. Its environment (passwords included) is read for one variable only, when the image table names it, and never stored: the item keeps no history.
+
+                The key differs from "Docker by Zabbix agent 2" (docker.container_info["<name>",full]) only by the quotes, so both templates can be linked to one host.
+              preprocessing:
+                - type: JAVASCRIPT
+                  parameters:
+                    - |-
+                      // VersionDrift: which product and version this container runs.
+                      var IMAGES = {"analogic/poste.io":["poste-io"],"caddy":["caddy","org.opencontainers.image.version"],"clickhouse/clickhouse-server":["clickhouse","com.clickhouse.build.version","","","","^(\\d+\\.\\d+\\.\\d+\\.\\d+)(?!.*[-.](?:alpha|beta|rc)[.\\d]*(?:-|$))"],"codeberg.org/forgejo/forgejo":["forgejo","org.opencontainers.image.version"],"docker":["docker-engine","","","DOCKER_VERSION"],"docker.elastic.co/elasticsearch/elasticsearch":["elasticsearch","org.opencontainers.image.version"],"docker.elastic.co/kibana/kibana":["kibana","org.opencontainers.image.version"],"docker.elastic.co/logstash/logstash":["logstash","org.opencontainers.image.version"],"docker.elastic.co/mcp/elasticsearch":["elasticsearch-mcp-server","","","","","^v?(\\d+\\.\\d+\\.\\d+)(?!.*[-.](?:alpha|beta|rc)[.\\d]*(?:-|$))"],"docker.n8n.io/n8nio/n8n":["n8n","org.opencontainers.image.version"],"dovecot/dovecot":["dovecot","","","","","^v?(\\d+\\.\\d+\\.\\d+)(?!.*[-.](?:alpha|beta|rc)[.\\d]*(?:-|$))"],"elasticsearch":["elasticsearch","org.opencontainers.image.version"],"fluent/fluent-bit":["fluent-bit","org.opencontainers.image.version","","","","^v?(\\d+\\.\\d+\\.\\d+)(?!.*[-.](?:alpha|beta|rc)[.\\d]*(?:-|$))"],"garethgeorge/backrest":["backrest","","","","","^v?(\\d+\\.\\d+\\.\\d+)(?!.*[-.](?:alpha|beta|rc)[.\\d]*(?:-|$))"],"ghcr.io/goauthentik/server":["authentik","org.opencontainers.image.version","","","","^v?(\\d+\\.\\d+\\.\\d+)(?!.*[-.](?:alpha|beta|rc)[.\\d]*(?:-|$))"],"ghcr.io/immich-app/immich-server":["immich","org.opencontainers.image.version","","","","^v?(\\d+\\.\\d+\\.\\d+)(?!.*[-.](?:alpha|beta|rc)[.\\d]*(?:-|$))"],"ghcr.io/mailu/admin":["mailu"],"ghcr.io/open-webui/open-webui":["open-webui","org.opencontainers.image.version","^v?(\\d+\\.\\d+\\.\\d+)$","","","^v?(\\d+\\.\\d+\\.\\d+)(?!.*[-.](?:alpha|beta|rc)[.\\d]*(?:-|$))"],"gitea/gitea":["gitea"],"gitlab/gitlab-ce":["gitlab"],"grafana/grafana":["grafana"],"grafana/loki":["loki"],"graylog/graylog":["graylog","org.label-schema.version","","","","^v?(\\d+\\.\\d+\\.\\d+)(?!.*[-.](?:alpha|beta|rc)[.\\d]*(?:-|$))"],"haproxy":["haproxy","","","HAPROXY_VERSION"],"homeassistant/home-assistant":["home-assistant","io.hass.version"],"jellyfin/jellyfin":["jellyfin"],"jertel/elastalert2":["elastalert2","","","","","^v?(\\d+\\.\\d+\\.\\d+)(?!.*[-.](?:alpha|beta|rc)[.\\d]*(?:-|$))"],"keycloak/keycloak":["keycloak","org.opencontainers.image.version"],"kibana":["kibana","org.opencontainers.image.version"],"logstash":["logstash","org.opencontainers.image.version"],"louislam/uptime-kuma":["uptime-kuma"],"mariadb":["mariadb","org.opencontainers.image.version","","","","^v?(\\d+\\.\\d+\\.\\d+)(?!.*[-.](?:alpha|beta|rc)[.\\d]*(?:-|$))"],"mattermost/mattermost-enterprise-edition":["mattermost"],"mattermost/mattermost-team-edition":["mattermost"],"mcp/elasticsearch":["elasticsearch-mcp-server","","","","","^v?(\\d+\\.\\d+\\.\\d+)(?!.*[-.](?:alpha|beta|rc)[.\\d]*(?:-|$))"],"minio/minio":["minio"],"mongo":["mongodb","","","MONGO_VERSION","","^v?(\\d+\\.\\d+\\.\\d+)(?!.*[-.](?:alpha|beta|rc)[.\\d]*(?:-|$))"],"mysql":["mysql","","","MYSQL_VERSION","^(\\d+\\.\\d+\\.\\d+)","^v?(\\d+\\.\\d+\\.\\d+)(?!.*[-.](?:alpha|beta|rc)[.\\d]*(?:-|$))"],"n8nio/n8n":["n8n","org.opencontainers.image.version"],"neo4j":["neo4j","","","","","^v?(\\d+\\.\\d+\\.\\d+)(?!.*[-.](?:alpha|beta|rc)[.\\d]*(?:-|$))"],"netdata/netdata":["netdata","org.opencontainers.image.version","^v?(\\d+\\.\\d+\\.\\d+)$"],"nextcloud":["nextcloud","","","NEXTCLOUD_VERSION"],"nginx":["nginx","","","NGINX_VERSION"],"onlyoffice/documentserver":["onlyoffice"],"opensearchproject/opensearch":["opensearch","org.label-schema.version","","","","^v?(\\d+\\.\\d+\\.\\d+)(?!.*[-.](?:alpha|beta|rc)[.\\d]*(?:-|$))"],"openwebui/open-webui":["open-webui","org.opencontainers.image.version","^v?(\\d+\\.\\d+\\.\\d+)$","","","^v?(\\d+\\.\\d+\\.\\d+)(?!.*[-.](?:alpha|beta|rc)[.\\d]*(?:-|$))"],"outlinewiki/outline":["outline","org.opencontainers.image.version"],"percona/percona-xtradb-cluster":["percona-xtradb-cluster","","","PXC_VERSION","","^(\\d+\\.\\d+\\.\\d+-\\d+\\.\\d+)(?!.*[-.](?:alpha|beta|rc)[.\\d]*(?:-|$))"],"php":["php","","","PHP_VERSION"],"portainer/portainer-ce":["portainer"],"postgres":["postgresql","","","PG_VERSION","^(\\d+\\.\\d+)","^(\\d+\\.\\d+)(?:-|$)"],"prom/alertmanager":["alertmanager"],"prom/prometheus":["prometheus"],"rabbitmq":["rabbitmq","","","RABBITMQ_VERSION"],"redis":["redis","","","REDIS_VERSION"],"restic/rest-server":["restic-rest-server","org.opencontainers.image.version","","","","^v?(\\d+\\.\\d+\\.\\d+)(?!.*[-.](?:alpha|beta|rc)[.\\d]*(?:-|$))"],"restic/restic":["restic"],"roundcube/roundcubemail":["roundcube","org.opencontainers.image.version","","","","^v?(\\d+\\.\\d+\\.\\d+)(?!.*[-.](?:alpha|beta|rc)[.\\d]*(?:-|$))"],"seafileltd/seafile-mc":["seafile","","","SEAFILE_VERSION"],"semaphoreui/semaphore":["semaphore-ui","org.opencontainers.image.version","","","","^v?(\\d+\\.\\d+\\.\\d+)(?!.*[-.](?:alpha|beta|rc)[.\\d]*(?:-|$))"],"stalwartlabs/stalwart":["stalwart"],"timescale/timescaledb":["timescaledb","","","","","^v?(\\d+\\.\\d+\\.\\d+)(?!.*[-.](?:alpha|beta|rc)[.\\d]*(?:-|$))"],"traefik":["traefik","org.opencontainers.image.version"],"valkey/valkey":["valkey","","","VALKEY_VERSION"],"vaultwarden/server":["vaultwarden","org.opencontainers.image.version"],"victoriametrics/victoria-metrics":["victoriametrics","org.opencontainers.image.version"],"zabbix/zabbix-agent":["zabbix","org.opencontainers.image.version","","","","(\\d+\\.\\d+\\.\\d+)(?![\\w.])"],"zabbix/zabbix-agent2":["zabbix","org.opencontainers.image.version","","","","(\\d+\\.\\d+\\.\\d+)(?![\\w.])"],"zabbix/zabbix-java-gateway":["zabbix","org.opencontainers.image.version","","","","(\\d+\\.\\d+\\.\\d+)(?![\\w.])"],"zabbix/zabbix-proxy-mysql":["zabbix","org.opencontainers.image.version","","","","(\\d+\\.\\d+\\.\\d+)(?![\\w.])"],"zabbix/zabbix-proxy-sqlite3":["zabbix","org.opencontainers.image.version","","","","(\\d+\\.\\d+\\.\\d+)(?![\\w.])"],"zabbix/zabbix-server-mysql":["zabbix","org.opencontainers.image.version","","","","(\\d+\\.\\d+\\.\\d+)(?![\\w.])"],"zabbix/zabbix-server-pgsql":["zabbix","org.opencontainers.image.version","","","","(\\d+\\.\\d+\\.\\d+)(?![\\w.])"],"zabbix/zabbix-snmptraps":["zabbix","org.opencontainers.image.version","","","","(\\d+\\.\\d+\\.\\d+)(?![\\w.])"],"zabbix/zabbix-web-apache-pgsql":["zabbix","org.opencontainers.image.version","","","","(\\d+\\.\\d+\\.\\d+)(?![\\w.])"],"zabbix/zabbix-web-nginx-mysql":["zabbix","org.opencontainers.image.version","","","","(\\d+\\.\\d+\\.\\d+)(?![\\w.])"],"zabbix/zabbix-web-nginx-pgsql":["zabbix","org.opencontainers.image.version","","","","(\\d+\\.\\d+\\.\\d+)(?![\\w.])"]};
+                      var CUSTOM = {$VD.IMAGES};
+                      var config = JSON.parse(value).Config || {};
+                      var ref = typeof config.Image === 'string' ? config.Image : '';
+                      var has = function (o, k) { return o !== null && typeof o === 'object' && Object.prototype.hasOwnProperty.call(o, k); };
+
+                      function imageName(r) {
+                        var n = r.replace(/^\s+|\s+$/g, '').toLowerCase().replace(/@.*$/, '');
+                        if (n.lastIndexOf(':') > n.lastIndexOf('/')) n = n.slice(0, n.lastIndexOf(':'));
+                        return n.replace(/^(?:docker\.io|index\.docker\.io|registry-1\.docker\.io)\//, '').replace(/^library\//, '');
+                      }
+                      function tagOf(r) {
+                        var n = r.replace(/@.*$/, '');
+                        return n.lastIndexOf(':') > n.lastIndexOf('/') ? n.slice(n.lastIndexOf(':') + 1) : '';
+                      }
+                      // The first capture group of the regex (the whole match without one), else the value; a leading "v" stripped.
+                      function extract(text, regex) {
+                        if (typeof text !== 'string' || text === '') return '';
+                        if (regex) {
+                          var m = new RegExp(regex).exec(text);
+                          if (!m) return '';
+                          text = m.length > 1 && typeof m[1] === 'string' ? m[1] : m[0];
+                        }
+                        return text.replace(/^v(?=\d)/, '');
+                      }
+                      // One variable, by name; the others are never read.
+                      function envValue(name) {
+                        var env = config.Env || [];
+                        for (var i = 0; i < env.length; i++)
+                          if (typeof env[i] === 'string' && env[i].indexOf(name + '=') === 0) return env[i].slice(name.length + 1);
+                        return '';
+                      }
+                      // Entries of the VD.IMAGES macro: "product", or an images.json entry {product, label?, env?, tag?}.
+                      function customRule(e) {
+                        if (typeof e === 'string') return [e];
+                        return [e.product, e.label ? e.label.name : '', e.label ? e.label.regex : '', e.env ? e.env.name : '',
+                          e.env ? e.env.regex : '', e.tag];
+                      }
+
+                      var name = imageName(ref);
+                      var custom = has(CUSTOM, name);
+                      var rule = custom ? customRule(CUSTOM[name]) : has(IMAGES, name) ? IMAGES[name] : null;
+                      var out = { image: ref, name: name, product: rule ? String(rule[0] || '') : '', version: '', source: '' };
+                      if (!out.product) {
+                        out.source = 'image not mapped';
+                      } else {
+                        var tag = tagOf(ref);
+                        var tries = [];
+                        if (rule[1]) tries.push(['label ' + rule[1], extract((config.Labels || {})[rule[1]], rule[2])]);
+                        if (rule[3]) tries.push(['env ' + rule[3], extract(envValue(rule[3]), rule[4])]);
+                        // Without a regex the tag is the version, when it looks like one ("latest", "main" say nothing).
+                        tries.push(['tag', rule[5] ? extract(tag, rule[5]) : /^v?\d/.test(tag) ? extract(tag) : '']);
+                        for (var i = 0; i < tries.length && !out.version; i++) {
+                          if (/^[0-9A-Za-z][0-9A-Za-z.+~:_-]*$/.test(tries[i][1])) {
+                            out.version = tries[i][1];
+                            out.source = tries[i][0];
+                          }
+                        }
+                        if (!out.version) out.source = 'version unknown';
+                        if (custom) out.source = 'custom mapping: ' + out.source;
+                      }
+                      return JSON.stringify(out);
+              tags:
+                - tag: component
+                  value: raw
+                - tag: container
+                  value: "{#NAME}"
+            - uuid: 6ba705b0bba3453785c00b3392fac422
+              name: "Container {#NAME}: Image"
+              type: DEPENDENT
+              key: vd.image[{#NAME}]
+              history: 30d
+              value_type: CHAR
+              description: The image reference the container was created from.
+              tags: &a1
+                - tag: component
+                  value: versiondrift
+                - tag: container
+                  value: "{#NAME}"
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.image
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: docker.container_info[{#NAME},full]
+            - uuid: ddefd12e658e4245be2a4f727353a0fe
+              name: "Container {#NAME}: VersionDrift product"
+              type: DEPENDENT
+              key: vd.product[{#NAME}]
+              history: 30d
+              value_type: CHAR
+              description: The VersionDrift product id of the image; empty when the image is not mapped (the VD.IMAGES macro maps images of your own).
+              tags: *a1
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.product
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: docker.container_info[{#NAME},full]
+            - uuid: 364bbee6b9194ee7a1adac4e2e05d255
+              name: "Container {#NAME}: Installed version"
+              type: DEPENDENT
+              key: vd.version[{#NAME}]
+              history: 30d
+              value_type: CHAR
+              description: The version the container runs, from the image label, environment variable or tag that the image table names; empty when unknown.
+              tags: *a1
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.version
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: docker.container_info[{#NAME},full]
+            - uuid: 5e89604975a0491db258e5d827fe5412
+              name: "Container {#NAME}: Version source"
+              type: DEPENDENT
+              key: vd.mapping[{#NAME}]
+              history: 30d
+              value_type: CHAR
+              description: 'Where the version came from ("label org.opencontainers.image.version", "env PG_VERSION", "tag"), or why there is none: "image not mapped", "version unknown" (a tag such as latest without a version label).'
+              tags: *a1
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.source
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: docker.container_info[{#NAME},full]
+        - uuid: 9dae3ee1d2ec43d9ab9d9160a430e6a7
+          name: "VersionDrift: product of container {#NAME}"
+          type: DEPENDENT
+          key: vd.discovery[{#NAME}]
+          description: "One row when the container's product and version are known: its status-table items."
+          item_prototypes:
+            - uuid: 631267e1fd7d496880646e967c1b9603
+              name: "Container {#NAME}: VersionDrift status table (raw)"
+              type: HTTP_AGENT
+              key: vd.status.get[{#NAME}]
+              delay: "{$VD.STATUS.INTERVAL}"
+              history: "0"
+              value_type: TEXT
+              timeout: 15s
+              url: "{$VD.FEED.URL}/status/{#VD.PRODUCT}.json"
+              description: The verdict on every stable release of {#VD.PRODUCT} (v1/status/{#VD.PRODUCT}.json), reduced to the one on {#VD.VERSION}.
+              preprocessing:
+                - type: JAVASCRIPT
+                  parameters:
+                    - |-
+                      var VERSION = '{#VD.VERSION}';
+                      var table = JSON.parse(value);
+                      var v = table.versions && Object.prototype.hasOwnProperty.call(table.versions, VERSION) ? table.versions[VERSION] : null;
+                      function advisory(a) {
+                        var parts = [a.severity];
+                        if (typeof a.cvss === 'number') parts.push('CVSS ' + a.cvss);
+                        if (a.kev) parts.push('CISA KEV');
+                        if (a.fixedIn) parts.push('fixed in ' + a.fixedIn);
+                        return a.id + ' (' + parts.join(', ') + ') ' + a.url;
+                      }
+                      return JSON.stringify({
+                        generatedAt: Math.floor(Date.parse(table.generatedAt) / 1000),
+                        stale: table.stale ? 1 : 0,
+                        latest: table.latest || '',
+                        status: v ? v.status : 'version not in feed',
+                        track: v ? v.track : '',
+                        latestInTrack: v && v.latestInTrack ? v.latestInTrack : '',
+                        newerInTrack: v ? v.newerInTrack : 0,
+                        newMajor: v && v.otherTrackNewer ? 1 : 0,
+                        eol: v && v.eol ? 1 : 0,
+                        eolDate: v && v.eolDate ? v.eolDate : '',
+                        maxCvss: v && typeof v.maxCvss === 'number' ? v.maxCvss : 0,
+                        kev: v ? v.kevIds.length : 0,
+                        vulns: v ? v.vulns : { total: 0, critical: 0, high: 0, medium: 0, low: 0, unknown: 0 },
+                        worst: v && v.worst ? advisory(v.worst) : '',
+                        others: v ? v.others.join(', ') : ''
+                      });
+              tags:
+                - tag: component
+                  value: raw
+                - tag: container
+                  value: "{#NAME}"
+                - tag: product
+                  value: "{#VD.PRODUCT}"
+            - uuid: 0bad3e03eee74a7fa1def7ad0efdede7
+              name: "Container {#NAME}: VersionDrift status"
+              type: DEPENDENT
+              key: vd.status[{#NAME}]
+              history: 30d
+              value_type: CHAR
+              description: critical, eol, update or ok as VersionDrift computes it with its default settings (CVSS 7.0); "version not in feed" when the feed has no such stable release of the product (a pre-release, a build of its own, a version newer than the last collection).
+              tags: &a2
+                - tag: component
+                  value: versiondrift
+                - tag: container
+                  value: "{#NAME}"
+                - tag: product
+                  value: "{#VD.PRODUCT}"
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.status
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: vd.status.get[{#NAME}]
+            - uuid: 302358791eec49b6a16d31efdb0f0480
+              name: "Container {#NAME}: Track"
+              type: DEPENDENT
+              key: vd.track[{#NAME}]
+              history: 30d
+              value_type: CHAR
+              description: The release line the installed version belongs to.
+              tags: *a2
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.track
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: vd.status.get[{#NAME}]
+            - uuid: daadc7de50864159a9bf6758c77716ee
+              name: "Container {#NAME}: Latest in track"
+              type: DEPENDENT
+              key: vd.latest.track[{#NAME}]
+              history: 30d
+              value_type: CHAR
+              description: The newest release of the installed version's track.
+              tags: *a2
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.latestInTrack
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: vd.status.get[{#NAME}]
+            - uuid: 9e87a0671b7947fdacaef111852638ef
+              name: "Container {#NAME}: Latest release"
+              type: DEPENDENT
+              key: vd.latest[{#NAME}]
+              history: 30d
+              value_type: CHAR
+              description: The newest stable release of the product, in any track.
+              tags: *a2
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.latest
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: vd.status.get[{#NAME}]
+            - uuid: d932fcadd7074a1caf79570eed8d5ba2
+              name: "Container {#NAME}: Newer releases in track"
+              type: DEPENDENT
+              key: vd.newer[{#NAME}]
+              history: 90d
+              trends: "0"
+              value_type: UNSIGNED
+              description: Releases newer than the installed one in its track.
+              tags: *a2
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.newerInTrack
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: vd.status.get[{#NAME}]
+            - uuid: 9800d6e240064639a69884437e58838d
+              name: "Container {#NAME}: New major available"
+              type: DEPENDENT
+              key: vd.major[{#NAME}]
+              history: 90d
+              trends: "0"
+              value_type: UNSIGNED
+              description: "A newer release exists outside the installed version's track: a new major line."
+              tags: *a2
+              valuemap:
+                name: VersionDrift yes/no
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.newMajor
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: vd.status.get[{#NAME}]
+            - uuid: 09bf0fe4fc8f4edba6a9971a63405b4c
+              name: "Container {#NAME}: End of life"
+              type: DEPENDENT
+              key: vd.eol[{#NAME}]
+              history: 90d
+              trends: "0"
+              value_type: UNSIGNED
+              description: The installed version's release branch is end-of-life.
+              tags: *a2
+              valuemap:
+                name: VersionDrift yes/no
+              trigger_prototypes:
+                - uuid: bf25a54c2b724e4597ae8e9b432f6bfe
+                  expression: last(/VersionDrift/vd.eol[{#NAME}])=1
+                  name: "Container {#NAME}: {#VD.PRODUCT} {#VD.VERSION}: the release branch is end-of-life"
+                  priority: AVERAGE
+                  description: 'The vendor no longer supports the release branch of the installed version: move to a supported one. See the "End of life date" item.'
+                  tags:
+                    - tag: scope
+                      value: security
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.eol
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: vd.status.get[{#NAME}]
+            - uuid: 5fed1d8ee82848d99cf02e2718a9aab9
+              name: "Container {#NAME}: End of life date"
+              type: DEPENDENT
+              key: vd.eol.date[{#NAME}]
+              history: 30d
+              value_type: CHAR
+              description: When the installed version's release branch reaches (or reached) end of life; empty when unknown.
+              tags: *a2
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.eolDate
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: vd.status.get[{#NAME}]
+            - uuid: 6d22550d8daf48399926afeb15450eb5
+              name: "Container {#NAME}: Max CVSS"
+              type: DEPENDENT
+              key: vd.cvss.max[{#NAME}]
+              history: 90d
+              trends: "0"
+              value_type: FLOAT
+              description: The highest CVSS score among the advisories that affect the installed version; 0 when none does.
+              tags: *a2
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.maxCvss
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: vd.status.get[{#NAME}]
+            - uuid: d698a9875d2043899854935a4878db37
+              name: "Container {#NAME}: Advisories in CISA KEV"
+              type: DEPENDENT
+              key: vd.kev[{#NAME}]
+              history: 90d
+              trends: "0"
+              value_type: UNSIGNED
+              description: Advisories affecting the installed version that are known to be exploited (CISA KEV).
+              tags: *a2
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.kev
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: vd.status.get[{#NAME}]
+            - uuid: d7c7ea4f9c364192bcabe586c0106df4
+              name: "Container {#NAME}: Advisories"
+              type: DEPENDENT
+              key: vd.vulns[{#NAME}]
+              history: 90d
+              trends: "0"
+              value_type: UNSIGNED
+              description: Security advisories affecting the installed version.
+              tags: *a2
+              trigger_prototypes:
+                - uuid: 70ab4df512134d5fbceb604b121293e6
+                  expression: last(/VersionDrift/vd.vulns[{#NAME}])>0
+                  name: "Container {#NAME}: {#VD.PRODUCT} {#VD.VERSION} is affected by known vulnerabilities"
+                  opdata: "Advisories: {ITEM.LASTVALUE1}"
+                  priority: WARNING
+                  description: Advisories below the CVSS threshold affect the installed version. The "Worst advisory" item names the worst one and the release that fixes it.
+                  dependencies:
+                    - name: 'Container {#NAME}: {#VD.PRODUCT} {#VD.VERSION} is affected by a vulnerability with CVSS ≥ {$VD.CVSS.HIGH:"{#NAME}"} or in CISA KEV'
+                      expression: (last(/VersionDrift/vd.cvss.max[{#NAME}])>={$VD.CVSS.HIGH:"{#NAME}"} or last(/VersionDrift/vd.kev[{#NAME}])>0) and length(last(/VersionDrift/vd.worst[{#NAME}]))>0
+                  tags:
+                    - tag: scope
+                      value: security
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.vulns.total
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: vd.status.get[{#NAME}]
+            - uuid: e930b531ae2d4e8e905556fd33b34c8f
+              name: "Container {#NAME}: Advisories: critical"
+              type: DEPENDENT
+              key: vd.vulns.critical[{#NAME}]
+              history: 90d
+              trends: "0"
+              value_type: UNSIGNED
+              description: Affecting advisories of critical severity.
+              tags: *a2
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.vulns.critical
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: vd.status.get[{#NAME}]
+            - uuid: 2c6ef0eaf65c492db1f661489a1b59c7
+              name: "Container {#NAME}: Advisories: high"
+              type: DEPENDENT
+              key: vd.vulns.high[{#NAME}]
+              history: 90d
+              trends: "0"
+              value_type: UNSIGNED
+              description: Affecting advisories of high severity.
+              tags: *a2
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.vulns.high
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: vd.status.get[{#NAME}]
+            - uuid: 179e4478c2fa40dda000f0948b6135b2
+              name: "Container {#NAME}: Advisories: medium"
+              type: DEPENDENT
+              key: vd.vulns.medium[{#NAME}]
+              history: 90d
+              trends: "0"
+              value_type: UNSIGNED
+              description: Affecting advisories of medium severity.
+              tags: *a2
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.vulns.medium
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: vd.status.get[{#NAME}]
+            - uuid: 0626c434d5914204a61fb1493c891eef
+              name: "Container {#NAME}: Advisories: low"
+              type: DEPENDENT
+              key: vd.vulns.low[{#NAME}]
+              history: 90d
+              trends: "0"
+              value_type: UNSIGNED
+              description: Affecting advisories of low severity.
+              tags: *a2
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.vulns.low
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: vd.status.get[{#NAME}]
+            - uuid: 90d1f09f0123454ab941399e4495af82
+              name: "Container {#NAME}: Worst advisory"
+              type: DEPENDENT
+              key: vd.worst[{#NAME}]
+              history: 30d
+              value_type: TEXT
+              description: "The worst advisory affecting the installed version (KEV first, then the highest CVSS): id, severity, score and the release that fixes this version, with its link."
+              tags: *a2
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.worst
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: vd.status.get[{#NAME}]
+            - uuid: b7a4948aedd348b099f2adbeb5c134bd
+              name: "Container {#NAME}: Other advisories"
+              type: DEPENDENT
+              key: vd.others[{#NAME}]
+              history: 30d
+              value_type: TEXT
+              description: The other affecting advisories, worst first, at most 10.
+              tags: *a2
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.others
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: vd.status.get[{#NAME}]
+            - uuid: 3f97bc55a64e46fcb711690308236248
+              name: "Container {#NAME}: Product data stale"
+              type: DEPENDENT
+              key: vd.stale[{#NAME}]
+              history: 90d
+              trends: "0"
+              value_type: UNSIGNED
+              description: "VersionDrift could not collect this product recently: the verdict is from its last good data."
+              tags: *a2
+              valuemap:
+                name: VersionDrift yes/no
+              trigger_prototypes:
+                - uuid: d158956e74084b54988777cba3a99114
+                  expression: last(/VersionDrift/vd.stale[{#NAME}])=1
+                  name: "Container {#NAME}: VersionDrift has no fresh data on {#VD.PRODUCT}"
+                  priority: INFO
+                  description: "The product's sources failed in the last collections: new releases and advisories may be missing. See https://versiondrift.dev/status."
+                  tags:
+                    - tag: scope
+                      value: notice
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.stale
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: vd.status.get[{#NAME}]
+          trigger_prototypes:
+            - uuid: 7e2ab95b7a394ca2b6500de3f78273c1
+              expression: (last(/VersionDrift/vd.cvss.max[{#NAME}])>={$VD.CVSS.HIGH:"{#NAME}"} or last(/VersionDrift/vd.kev[{#NAME}])>0) and length(last(/VersionDrift/vd.worst[{#NAME}]))>0
+              name: 'Container {#NAME}: {#VD.PRODUCT} {#VD.VERSION} is affected by a vulnerability with CVSS ≥ {$VD.CVSS.HIGH:"{#NAME}"} or in CISA KEV'
+              opdata: "Max CVSS: {ITEM.LASTVALUE1}, KEV: {ITEM.LASTVALUE2}, worst: {ITEM.LASTVALUE3}"
+              priority: HIGH
+              description: 'An advisory with a CVSS score at or above {$VD.CVSS.HIGH}, or one known to be exploited (CISA KEV), affects the installed version. Update to the release named in "fixed in". The threshold can be set per container: the VD.CVSS.HIGH macro with the container name as context.'
+              tags:
+                - tag: scope
+                  value: security
+            - uuid: 68b5d998f1f645f08ae18e2ea8f0f8f8
+              expression: last(/VersionDrift/vd.newer[{#NAME}])>0 and {$VD.UPDATE.ALERT:"{#NAME}"}=1 and length(last(/VersionDrift/vd.latest.track[{#NAME}]))>0
+              name: "Container {#NAME}: {#VD.PRODUCT} {#VD.VERSION}: an update is available in its track"
+              opdata: "Newer releases: {ITEM.LASTVALUE1}, latest: {ITEM.LASTVALUE2}"
+              priority: INFO
+              description: Newer releases exist in the installed version's track. Silence it for one container by setting the VD.UPDATE.ALERT macro with the container name as context to 0 (vulnerabilities and end of life still alert).
+              tags:
+                - tag: scope
+                  value: notice
+            - uuid: a29ee179071642ad89f7c7a78280bc96
+              expression: last(/VersionDrift/vd.major[{#NAME}])=1 and {$VD.MAJOR.ALERT:"{#NAME}"}=1 and length(last(/VersionDrift/vd.latest[{#NAME}]))>0
+              name: "Container {#NAME}: {#VD.PRODUCT}: a new major release is available"
+              opdata: "Latest: {ITEM.LASTVALUE2}"
+              priority: INFO
+              description: A newer release line than the installed one exists. Silence it for one container by setting the VD.MAJOR.ALERT macro with the container name as context to 0, or for all by setting the macro itself to 0.
+              tags:
+                - tag: scope
+                  value: notice
+          parent_discovery_rule:
+            key: docker.containers.discovery["false"]
+          master_item:
+            key: docker.container_info[{#NAME},full]
+          preprocessing:
+            - type: JAVASCRIPT
+              parameters:
+                - |-
+                  var d = JSON.parse(value);
+                  var rows = [];
+                  if (d.product && d.version) {
+                    // Macro names built from parts: the parent discovery must not read them as its own macros.
+                    var row = {};
+                    row['{' + '#VD.PRODUCT}'] = d.product;
+                    row['{' + '#VD.VERSION}'] = d.version;
+                    row['{' + '#VD.IMAGE}'] = d.name;
+                    rows.push(row);
+                  }
+                  return JSON.stringify(rows);
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1h
+      tags:
+        - tag: class
+          value: software
+        - tag: target
+          value: versiondrift
+      macros:
+        - macro: "{$VD.FEED.URL}"
+          value: https://feed.versiondrift.dev/v1
+          description: The feed, without a trailing slash; a self-hosted VersionDrift serves its verified mirror at https://<instance>/feed/v1.
+        - macro: "{$VD.FEED.STALE}"
+          value: 2d
+          description: Alert when the feed is older than this, or unavailable for this long.
+        - macro: "{$VD.CVSS.HIGH}"
+          value: "7"
+          description: 'CVSS score from which an affecting advisory raises a High problem (below it: Warning). Per container: {$VD.CVSS.HIGH:"<container>"}.'
+        - macro: "{$VD.UPDATE.ALERT}"
+          value: "1"
+          description: Set to 0 to silence "update available in its track", e.g. {$VD.UPDATE.ALERT:"timescaledb"}=0 for a container held back on purpose.
+        - macro: "{$VD.MAJOR.ALERT}"
+          value: "1"
+          description: 'Set to 0 to silence "a new major release is available" (per container: {$VD.MAJOR.ALERT:"<container>"}).'
+        - macro: "{$VD.IMAGES}"
+          value: "{}"
+          description: 'Your own images, as JSON: {"registry.example.com/team/n8n": "n8n", "acme/pg": {"product": "postgresql", "env": {"name": "PG_VERSION", "regex": "^(\\d+\\.\\d+)"}}} — an images.json entry (product, label, env, tag) or just the product id. Takes precedence over the built-in table.'
+        - macro: "{$VD.LLD.FILTER.NAME.MATCHES}"
+          value: .*
+          description: Discover containers whose name matches this regex.
+        - macro: "{$VD.LLD.FILTER.NAME.NOT_MATCHES}"
+          value: CHANGE_IF_NEEDED
+          description: Skip containers whose name matches this regex.
+        - macro: "{$VD.CONTAINER.INTERVAL}"
+          value: 15m
+          description: How often the container's image and version are read.
+        - macro: "{$VD.STATUS.INTERVAL}"
+          value: 1h
+          description: How often the status table is fetched (a few kB compressed, cached by the CDN). A new version gets its verdict at the next fetch.
+      valuemaps:
+        - uuid: 9e425e779a0547c7a99b977c2ff84790
+          name: VersionDrift yes/no
+          mappings:
+            - value: "0"
+              newvalue: No
+            - value: "1"
+              newvalue: Yes

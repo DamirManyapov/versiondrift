@@ -13,6 +13,7 @@
     "typecheck": "tsc -b && pnpm -F @versiondrift/web check",
     "test": "pnpm -r test",
     "schema:gen": "pnpm -F @versiondrift/schema gen",
+    "zabbix:gen": "pnpm collector zabbix-template",
     "modules:validate": "pnpm -F @versiondrift/schema validate",
     "collect": "node apps/collector/src/cli.ts collect",
     "collector": "node apps/collector/src/cli.ts",

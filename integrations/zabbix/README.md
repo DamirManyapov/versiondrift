@@ -1,0 +1,117 @@
+# VersionDrift template for Zabbix 8.0
+
+`template_versiondrift.yaml` — template **VersionDrift**: for every Docker container that Zabbix agent 2 sees, the
+installed version of its software, the latest release, the advisories that affect it (CVSS, CISA KEV) and the end of
+life of its branch, from the VersionDrift feed. Generated from the modules in `products/` (`pnpm zabbix:gen`; CI
+checks that the committed file is current); the image → product table of `images.json` is built in.
+
+## Requirements
+
+- Zabbix server (or proxy) 8.0 that reaches the feed over HTTPS: `https://feed.versiondrift.dev/v1`, or a
+  self-hosted VersionDrift instance (`https://<instance>/feed/v1`, see below).
+- Zabbix agent 2 on the Docker host with access to the Docker socket — the same as for the stock template
+  "Docker by Zabbix agent 2" (agent user in the `docker` group).
+
+Import the file (Data collection → Templates → Import) and link the template to the Docker host. It can be linked
+next to "Docker by Zabbix agent 2".
+
+## How it works
+
+1. **Containers discovery** `docker.containers.discovery["false"]` (every 15 min): running containers, filtered by
+   `{$VD.LLD.FILTER.NAME.MATCHES}` / `{$VD.LLD.FILTER.NAME.NOT_MATCHES}`.
+2. Per container, `docker.container_info[<name>,full]` (every `{$VD.CONTAINER.INTERVAL}`) is reduced at once by a
+   preprocessing script to `{image, name, product, version, source}`:
+   - the image reference is normalized as in `images.json` (no tag or digest, no `docker.io/`, no `library/`) and
+     looked up in `{$VD.IMAGES}`, then in the built-in table;
+   - the version comes from the image label or the environment variable the table names, then from the tag (its
+     regex, else the tag itself when it starts with a digit), a leading `v` stripped.
+   Items: *Image*, *VersionDrift product*, *Installed version*, *Version source*.
+3. **Product discovery** (nested, dependent on that item): one row with `{#VD.PRODUCT}` and `{#VD.VERSION}` when both
+   are known. A new version updates the row in place: same items, same history.
+4. Per mapped container, an HTTP item fetches `{$VD.FEED.URL}/status/{#VD.PRODUCT}.json` (every
+   `{$VD.STATUS.INTERVAL}`, 1 h: a few kB compressed, cached by the CDN; a new version gets its verdict at the next
+   fetch) and keeps only the verdict on `{#VD.VERSION}`. Dependent items: *VersionDrift status*, *Track*, *Latest in
+   track*, *Latest release*, *Newer releases in track*, *New major available*, *End of life*, *End of life date*,
+   *Max CVSS*, *Advisories in CISA KEV*, *Advisories* (total, critical, high, medium, low), *Worst advisory* (id,
+   severity, CVSS, the release that fixes this version, link), *Other advisories*, *Product data stale*.
+5. A host-level item reads `{$VD.FEED.URL}/index.json` hourly for the feed's date.
+
+The status table format is in `docs/03-feed-format.md` ("status/<id>.json").
+
+### States
+
+| Where | Value | Meaning |
+|---|---|---|
+| Version source | `label …` / `env …` / `tag` | where the version came from (`custom mapping: …` when `{$VD.IMAGES}` mapped it) |
+| Version source | `image not mapped` | VersionDrift does not know the image: map it with `{$VD.IMAGES}` or add `detect: docker` to the module |
+| Version source | `version unknown` | a tag without a version (`latest`, `main`) and no version label or variable |
+| VersionDrift status | `critical` / `eol` / `update` / `ok` | the verdict as VersionDrift computes it (CVSS 7, KEV counts as critical) |
+| VersionDrift status | `version not in feed` | the feed has no such stable release: a pre-release, a build of your own, or a release newer than the last collection |
+
+### Coexisting with "Docker by Zabbix agent 2"
+
+Zabbix requires item keys to be unique per host. The stock template uses `docker.containers.discovery[false]` and
+`docker.container_info["<name>",full]`; this one uses `docker.containers.discovery["false"]` and
+`docker.container_info[<name>,full]`. The agent reads both spellings the same, Zabbix sees different keys, so both
+templates can be linked to one host. The cost is a second `container_info` call per container every 15 minutes.
+
+### The container's environment
+
+`docker.container_info[…,full]` returns the whole environment, passwords included. The template reads one variable
+only, and only when the image table names it (`PG_VERSION` for `postgres`); the script returns nothing else of the
+configuration, and the item keeps no history (`history: 0`), so the raw value is never stored.
+
+## Triggers
+
+| Severity | Trigger | Silence |
+|---|---|---|
+| High | an advisory with CVSS ≥ `{$VD.CVSS.HIGH}` (7) or in CISA KEV affects the version; opdata names the worst one and its fix | raise `{$VD.CVSS.HIGH:"<container>"}` |
+| Average | the release branch is end-of-life | — |
+| Warning | advisories below the threshold affect the version (depends on the High one) | — |
+| Info | an update is available in the version's track | `{$VD.UPDATE.ALERT:"<container>"}=0` |
+| Info | a new major release is available | `{$VD.MAJOR.ALERT:"<container>"}=0`, or `{$VD.MAJOR.ALERT}=0` |
+| Info | VersionDrift has no fresh data on the product (its collection is failing) | — |
+| Warning | the feed is older than `{$VD.FEED.STALE}` (2d), or unavailable that long | — |
+
+A container held back on purpose (TimescaleDB that the application does not support beyond 2.29 yet): set
+`{$VD.UPDATE.ALERT:"timescaledb"}` and `{$VD.MAJOR.ALERT:"timescaledb"}` to `0` on the host; vulnerabilities and end of
+life still alert. The context is the container name; a regex context (`{$VD.UPDATE.ALERT:regex:"^timescale"}`) works too.
+
+## Macros
+
+| Macro | Default | |
+|---|---|---|
+| `{$VD.FEED.URL}` | `https://feed.versiondrift.dev/v1` | the feed, no trailing slash; a self-hosted instance: `https://<instance>/feed/v1` |
+| `{$VD.FEED.STALE}` | `2d` | feed age (or unavailability) that raises a problem |
+| `{$VD.CVSS.HIGH}` | `7` | CVSS from which an advisory raises High |
+| `{$VD.UPDATE.ALERT}` | `1` | `0`: no "update available" |
+| `{$VD.MAJOR.ALERT}` | `1` | `0`: no "new major release" |
+| `{$VD.IMAGES}` | `{}` | your own images, JSON (below) |
+| `{$VD.LLD.FILTER.NAME.MATCHES}` | `.*` | containers to discover |
+| `{$VD.LLD.FILTER.NAME.NOT_MATCHES}` | `CHANGE_IF_NEEDED` | containers to skip |
+| `{$VD.CONTAINER.INTERVAL}` | `15m` | how often image and version are read |
+| `{$VD.STATUS.INTERVAL}` | `1h` | how often the status table is fetched |
+
+`{$VD.IMAGES}` maps images the built-in table doesn't know (a private registry, a fork) — an image name as
+`images.json` keys it, then a product id or an `images.json` entry:
+
+```json
+{"registry.example.com/team/n8n": "n8n",
+ "registry.example.com/team/pg": {"product": "postgresql", "env": {"name": "PG_VERSION", "regex": "^(\\d+\\.\\d+)"}}}
+```
+
+It is inserted into the preprocessing script as is: it must be valid JSON (an error makes the container item
+unsupported, with the message), at most 2048 characters. Product ids are those of `https://versiondrift.dev/catalog`.
+
+## Closed networks
+
+Point `{$VD.FEED.URL}` at a self-hosted VersionDrift instance: it serves its verified feed mirror at `/feed/v1/`,
+`status/<id>.json` included (computed from the signed product files), and takes the feed as an offline package when
+it has no Internet access itself (`docs/07-self-hosted.md`).
+
+## Testing
+
+New items are scheduled at a random moment within their interval: use *Execute now* on the container item and then
+on the status table item, or lower the interval macros for a while. Preprocessing scripts are ES5 (Duktape); they can
+be checked with `zabbix_js` or *Test* in the item form (the container item: paste the output of
+`docker inspect <name>` without the surrounding `[ ]`).

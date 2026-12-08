@@ -7,12 +7,14 @@ import { createFetcher } from '@versiondrift/adapters';
 import { BUNDLE_NAME, packBundle } from '@versiondrift/feed';
 import { FeedIndex, Health, validateModules } from '@versiondrift/schema';
 import { Command } from 'commander';
+import { buildImages } from './build.ts';
 import { githubIssues, syncModuleIssues } from './issues.ts';
 import { moduleReport, upsertComment } from './pr-report.ts';
 import { generateSigningKey, parseSecret } from './minisign.ts';
 import { publishFeed, pullState, pushState } from './publish.ts';
 import { r2Bucket } from './r2.ts';
 import { COLLECTOR_VERSION, runCollector } from './run.ts';
+import { zabbixTemplate } from './zabbix.ts';
 
 const DEFAULT_FEED = process.env.FEED_URL ?? 'https://feed.versiondrift.dev/';
 const log = { info: (m: string) => console.log(m), warn: (m: string) => console.warn(m) };
@@ -191,6 +193,34 @@ program
       runUrl,
     );
     log.info(actions.length ? actions.join('\n') : 'no issue changes');
+  });
+
+program
+  .command('zabbix-template')
+  .description(
+    'write the Zabbix 8.0 template with the image table of the modules built in (integrations/zabbix/)',
+  )
+  .option('--products <dir>', 'module directory', 'products')
+  .option('--out <file>', 'template file', 'integrations/zabbix/template_versiondrift.yaml')
+  .action(async (opts: { products: string; out: string }) => {
+    const names = (await readdir(opts.products)).filter((n) => n.endsWith('.yaml') && !n.startsWith('_'));
+    const files = await Promise.all(
+      names.map(async (n) => ({
+        file: `products/${n}`,
+        text: await readFile(path.join(opts.products, n), 'utf8'),
+      })),
+    );
+    const results = validateModules(files);
+    const invalid = results.filter((r) => !r.module || r.issues.some((i) => i.level === 'error'));
+    if (invalid.length) throw new Error(`invalid modules: run pnpm modules:validate (${invalid.length})`);
+    // Generated with a fixed date: the template changes only when the image table does.
+    const images = buildImages(
+      results.flatMap((r) => (r.module ? [r.module] : [])),
+      '2000-01-01T00:00:00Z',
+    );
+    await mkdir(path.dirname(opts.out), { recursive: true });
+    await writeFile(opts.out, zabbixTemplate(images));
+    log.info(`${opts.out}: ${Object.keys(images.images).length} images`);
   });
 
 program

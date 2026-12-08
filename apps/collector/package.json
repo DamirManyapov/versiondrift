@@ -17,10 +17,12 @@
     "@versiondrift/core": "workspace:*",
     "@versiondrift/feed": "workspace:*",
     "@versiondrift/schema": "workspace:*",
-    "commander": "^14.0.3"
+    "commander": "^14.0.3",
+    "yaml": "^2.9.1"
   },
   "devDependencies": {
     "@types/node": "catalog:",
+    "acorn": "^8.18.0",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

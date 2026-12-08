@@ -38,6 +38,7 @@ If the product maintains several major lines at once, define `tracks`.
 ```bash
 pnpm modules:validate
 pnpm collect --only <id> --dry-run      # prints parsed releases, tracks, item types
+pnpm zabbix:gen                         # only when detect: docker changed — the Zabbix template carries the image table
 ```
 
 Check: latest version correct? dates correct? notes split into sensible items? security items recognised?

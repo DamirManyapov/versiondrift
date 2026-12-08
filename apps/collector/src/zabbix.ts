@@ -1,0 +1,645 @@
+// The Zabbix 8.0 template "VersionDrift" (integrations/zabbix/, docs/07): finds the containers Zabbix agent 2 sees,
+// maps each image to a product with the image table of images.json (built in), and reads the verdict on the running
+// version from the feed's status table (v1/status/<id>.json). `pnpm zabbix:gen` writes it; CI checks it is current.
+import { createHash } from 'node:crypto';
+import type { Images } from '@versiondrift/schema';
+import { stringify } from 'yaml';
+
+export const ZABBIX_TEMPLATE = 'VersionDrift';
+const T = ZABBIX_TEMPLATE;
+/** Zabbix keeps a preprocessing step's parameters in item_preproc.params: 64 KB. */
+export const ZABBIX_PARAMS_LIMIT = 65_535;
+
+/** Stable UUIDv4-shaped ids, so a regenerated template updates the imported one instead of duplicating it. */
+export function zabbixUuid(name: string): string {
+  const h = createHash('sha256').update(`versiondrift-zabbix:${name}`).digest('hex').slice(0, 32).split('');
+  h[12] = '4';
+  h[16] = ((parseInt(h[16]!, 16) & 0x3) | 0x8).toString(16);
+  return h.join('');
+}
+
+/** The image table as the mapping script reads it: image → [product, label, label regex, env, env regex, tag regex]. */
+export function compactImages(images: Images): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  for (const [image, e] of Object.entries(images.images)) {
+    const row = [
+      e.product,
+      e.label?.name ?? '',
+      e.label?.regex ?? '',
+      e.env?.name ?? '',
+      e.env?.regex ?? '',
+      e.tag ?? '',
+    ];
+    while (row.length > 1 && row[row.length - 1] === '') row.pop();
+    out[image] = row;
+  }
+  return out;
+}
+
+// Preprocessing scripts: Duktape (ES5) — no let/const, arrow functions, template literals or regex lookbehind.
+
+/**
+ * docker.container_info[<name>,full] → {image, name, product, version, source}. The input carries the container's
+ * whole environment (passwords included): the script reads one variable, only when the image table names it, and
+ * returns nothing else of the configuration. The item keeps no history.
+ */
+export const MAPPING_SCRIPT = String.raw`// VersionDrift: which product and version this container runs.
+var IMAGES = __IMAGES__;
+var CUSTOM = {$VD.IMAGES};
+var config = JSON.parse(value).Config || {};
+var ref = typeof config.Image === 'string' ? config.Image : '';
+var has = function (o, k) { return o !== null && typeof o === 'object' && Object.prototype.hasOwnProperty.call(o, k); };
+
+function imageName(r) {
+  var n = r.replace(/^\s+|\s+$/g, '').toLowerCase().replace(/@.*$/, '');
+  if (n.lastIndexOf(':') > n.lastIndexOf('/')) n = n.slice(0, n.lastIndexOf(':'));
+  return n.replace(/^(?:docker\.io|index\.docker\.io|registry-1\.docker\.io)\//, '').replace(/^library\//, '');
+}
+function tagOf(r) {
+  var n = r.replace(/@.*$/, '');
+  return n.lastIndexOf(':') > n.lastIndexOf('/') ? n.slice(n.lastIndexOf(':') + 1) : '';
+}
+// The first capture group of the regex (the whole match without one), else the value; a leading "v" stripped.
+function extract(text, regex) {
+  if (typeof text !== 'string' || text === '') return '';
+  if (regex) {
+    var m = new RegExp(regex).exec(text);
+    if (!m) return '';
+    text = m.length > 1 && typeof m[1] === 'string' ? m[1] : m[0];
+  }
+  return text.replace(/^v(?=\d)/, '');
+}
+// One variable, by name; the others are never read.
+function envValue(name) {
+  var env = config.Env || [];
+  for (var i = 0; i < env.length; i++)
+    if (typeof env[i] === 'string' && env[i].indexOf(name + '=') === 0) return env[i].slice(name.length + 1);
+  return '';
+}
+// Entries of the VD.IMAGES macro: "product", or an images.json entry {product, label?, env?, tag?}.
+function customRule(e) {
+  if (typeof e === 'string') return [e];
+  return [e.product, e.label ? e.label.name : '', e.label ? e.label.regex : '', e.env ? e.env.name : '',
+    e.env ? e.env.regex : '', e.tag];
+}
+
+var name = imageName(ref);
+var custom = has(CUSTOM, name);
+var rule = custom ? customRule(CUSTOM[name]) : has(IMAGES, name) ? IMAGES[name] : null;
+var out = { image: ref, name: name, product: rule ? String(rule[0] || '') : '', version: '', source: '' };
+if (!out.product) {
+  out.source = 'image not mapped';
+} else {
+  var tag = tagOf(ref);
+  var tries = [];
+  if (rule[1]) tries.push(['label ' + rule[1], extract((config.Labels || {})[rule[1]], rule[2])]);
+  if (rule[3]) tries.push(['env ' + rule[3], extract(envValue(rule[3]), rule[4])]);
+  // Without a regex the tag is the version, when it looks like one ("latest", "main" say nothing).
+  tries.push(['tag', rule[5] ? extract(tag, rule[5]) : /^v?\d/.test(tag) ? extract(tag) : '']);
+  for (var i = 0; i < tries.length && !out.version; i++) {
+    if (/^[0-9A-Za-z][0-9A-Za-z.+~:_-]*$/.test(tries[i][1])) {
+      out.version = tries[i][1];
+      out.source = tries[i][0];
+    }
+  }
+  if (!out.version) out.source = 'version unknown';
+  if (custom) out.source = 'custom mapping: ' + out.source;
+}
+return JSON.stringify(out);`;
+
+/** The mapping → one row for the product discovery when product and version are known, else none. */
+export const DISCOVERY_SCRIPT = String.raw`var d = JSON.parse(value);
+var rows = [];
+if (d.product && d.version) {
+  // Macro names built from parts: the parent discovery must not read them as its own macros.
+  var row = {};
+  row['{' + '#VD.PRODUCT}'] = d.product;
+  row['{' + '#VD.VERSION}'] = d.version;
+  row['{' + '#VD.IMAGE}'] = d.name;
+  rows.push(row);
+}
+return JSON.stringify(rows);`;
+
+/** v1/status/<product>.json → the verdict on this container's version, flat, with every field always present. */
+export const STATUS_SCRIPT = String.raw`var VERSION = '{#VD.VERSION}';
+var table = JSON.parse(value);
+var v = table.versions && Object.prototype.hasOwnProperty.call(table.versions, VERSION) ? table.versions[VERSION] : null;
+function advisory(a) {
+  var parts = [a.severity];
+  if (typeof a.cvss === 'number') parts.push('CVSS ' + a.cvss);
+  if (a.kev) parts.push('CISA KEV');
+  if (a.fixedIn) parts.push('fixed in ' + a.fixedIn);
+  return a.id + ' (' + parts.join(', ') + ') ' + a.url;
+}
+return JSON.stringify({
+  generatedAt: Math.floor(Date.parse(table.generatedAt) / 1000),
+  stale: table.stale ? 1 : 0,
+  latest: table.latest || '',
+  status: v ? v.status : 'version not in feed',
+  track: v ? v.track : '',
+  latestInTrack: v && v.latestInTrack ? v.latestInTrack : '',
+  newerInTrack: v ? v.newerInTrack : 0,
+  newMajor: v && v.otherTrackNewer ? 1 : 0,
+  eol: v && v.eol ? 1 : 0,
+  eolDate: v && v.eolDate ? v.eolDate : '',
+  maxCvss: v && typeof v.maxCvss === 'number' ? v.maxCvss : 0,
+  kev: v ? v.kevIds.length : 0,
+  vulns: v ? v.vulns : { total: 0, critical: 0, high: 0, medium: 0, low: 0, unknown: 0 },
+  worst: v && v.worst ? advisory(v.worst) : '',
+  others: v ? v.others.join(', ') : ''
+});`;
+
+const FEED_SCRIPT = String.raw`return Math.floor(Date.parse(value) / 1000);`;
+
+export function mappingScript(images: Images): string {
+  return MAPPING_SCRIPT.replace('__IMAGES__', JSON.stringify(compactImages(images)));
+}
+
+type Obj = Record<string, unknown>;
+
+const js = (script: string) => ({ type: 'JAVASCRIPT', parameters: [script] });
+const jsonPath = (path: string) => ({ type: 'JSONPATH', parameters: [path] });
+const heartbeat = (period: string) => ({ type: 'DISCARD_UNCHANGED_HEARTBEAT', parameters: [period] });
+const tags = (...pairs: [string, string][]) => pairs.map(([tag, value]) => ({ tag, value }));
+const YES_NO = 'VersionDrift yes/no';
+
+const CONTAINER_TAGS = tags(['component', 'versiondrift'], ['container', '{#NAME}']);
+const PRODUCT_TAGS = tags(
+  ['component', 'versiondrift'],
+  ['container', '{#NAME}'],
+  ['product', '{#VD.PRODUCT}'],
+);
+
+function dependent(
+  master: string,
+  key: string,
+  name: string,
+  valueType: string,
+  path: string,
+  description: string,
+  extra: Obj = {},
+): Obj {
+  return {
+    uuid: zabbixUuid(`item:${key}`),
+    name,
+    type: 'DEPENDENT',
+    key,
+    ...(valueType === 'CHAR' || valueType === 'TEXT' ? { history: '30d' } : { history: '90d', trends: '0' }),
+    value_type: valueType,
+    description,
+    ...extra,
+    preprocessing: [jsonPath(path), heartbeat('1d')],
+    master_item: { key: master },
+  };
+}
+
+const vk = (base: string) => `${base}[{#NAME}]`;
+const ref = (key: string) => `/${T}/${key}`;
+
+export function zabbixTemplate(images: Images): string {
+  const DISCOVERY = 'docker.containers.discovery["false"]';
+  const INFO = 'docker.container_info[{#NAME},full]';
+  const STATUS = vk('vd.status.get');
+  const CONTAINER = 'Container {#NAME}';
+  const PV = '{#VD.PRODUCT} {#VD.VERSION}';
+
+  const containerItems: Obj[] = [
+    {
+      uuid: zabbixUuid(`item:${INFO}`),
+      name: `${CONTAINER}: VersionDrift mapping (raw)`,
+      key: INFO,
+      delay: '{$VD.CONTAINER.INTERVAL}',
+      history: '0',
+      value_type: 'TEXT',
+      description:
+        'The container\'s configuration from Zabbix agent 2, reduced at once to image, product and version. Its environment (passwords included) is read for one variable only, when the image table names it, and never stored: the item keeps no history.\n\nThe key differs from "Docker by Zabbix agent 2" (docker.container_info["<name>",full]) only by the quotes, so both templates can be linked to one host.',
+      preprocessing: [js(mappingScript(images))],
+      tags: tags(['component', 'raw'], ['container', '{#NAME}']),
+    },
+    dependent(
+      INFO,
+      vk('vd.image'),
+      `${CONTAINER}: Image`,
+      'CHAR',
+      '$.image',
+      'The image reference the container was created from.',
+      { tags: CONTAINER_TAGS },
+    ),
+    dependent(
+      INFO,
+      vk('vd.product'),
+      `${CONTAINER}: VersionDrift product`,
+      'CHAR',
+      '$.product',
+      'The VersionDrift product id of the image; empty when the image is not mapped (the VD.IMAGES macro maps images of your own).',
+      { tags: CONTAINER_TAGS },
+    ),
+    dependent(
+      INFO,
+      vk('vd.version'),
+      `${CONTAINER}: Installed version`,
+      'CHAR',
+      '$.version',
+      'The version the container runs, from the image label, environment variable or tag that the image table names; empty when unknown.',
+      { tags: CONTAINER_TAGS },
+    ),
+    dependent(
+      INFO,
+      vk('vd.mapping'),
+      `${CONTAINER}: Version source`,
+      'CHAR',
+      '$.source',
+      'Where the version came from ("label org.opencontainers.image.version", "env PG_VERSION", "tag"), or why there is none: "image not mapped", "version unknown" (a tag such as latest without a version label).',
+      { tags: CONTAINER_TAGS },
+    ),
+  ];
+
+  const s = (
+    key: string,
+    name: string,
+    valueType: string,
+    path: string,
+    description: string,
+    extra: Obj = {},
+  ) =>
+    dependent(STATUS, vk(key), `${CONTAINER}: ${name}`, valueType, path, description, {
+      tags: PRODUCT_TAGS,
+      ...extra,
+    });
+
+  const HIGH = `${CONTAINER}: ${PV} is affected by a vulnerability with CVSS ≥ {$VD.CVSS.HIGH:"{#NAME}"} or in CISA KEV`;
+  const HIGH_EXPRESSION = `(last(${ref(vk('vd.cvss.max'))})>={$VD.CVSS.HIGH:"{#NAME}"} or last(${ref(vk('vd.kev'))})>0) and length(last(${ref(vk('vd.worst'))}))>0`;
+
+  const productItems: Obj[] = [
+    {
+      uuid: zabbixUuid(`item:${STATUS}`),
+      name: `${CONTAINER}: VersionDrift status table (raw)`,
+      type: 'HTTP_AGENT',
+      key: STATUS,
+      delay: '{$VD.STATUS.INTERVAL}',
+      history: '0',
+      value_type: 'TEXT',
+      timeout: '15s',
+      url: '{$VD.FEED.URL}/status/{#VD.PRODUCT}.json',
+      description:
+        'The verdict on every stable release of {#VD.PRODUCT} (v1/status/{#VD.PRODUCT}.json), reduced to the one on {#VD.VERSION}.',
+      preprocessing: [js(STATUS_SCRIPT)],
+      tags: tags(['component', 'raw'], ['container', '{#NAME}'], ['product', '{#VD.PRODUCT}']),
+    },
+    s(
+      'vd.status',
+      'VersionDrift status',
+      'CHAR',
+      '$.status',
+      'critical, eol, update or ok as VersionDrift computes it with its default settings (CVSS 7.0); "version not in feed" when the feed has no such stable release of the product (a pre-release, a build of its own, a version newer than the last collection).',
+    ),
+    s('vd.track', 'Track', 'CHAR', '$.track', 'The release line the installed version belongs to.'),
+    s(
+      'vd.latest.track',
+      'Latest in track',
+      'CHAR',
+      '$.latestInTrack',
+      "The newest release of the installed version's track.",
+    ),
+    s(
+      'vd.latest',
+      'Latest release',
+      'CHAR',
+      '$.latest',
+      'The newest stable release of the product, in any track.',
+    ),
+    s(
+      'vd.newer',
+      'Newer releases in track',
+      'UNSIGNED',
+      '$.newerInTrack',
+      'Releases newer than the installed one in its track.',
+    ),
+    s(
+      'vd.major',
+      'New major available',
+      'UNSIGNED',
+      '$.newMajor',
+      "A newer release exists outside the installed version's track: a new major line.",
+      { valuemap: { name: YES_NO } },
+    ),
+    s(
+      'vd.eol',
+      'End of life',
+      'UNSIGNED',
+      '$.eol',
+      "The installed version's release branch is end-of-life.",
+      {
+        valuemap: { name: YES_NO },
+        trigger_prototypes: [
+          {
+            uuid: zabbixUuid('trigger:eol'),
+            expression: `last(${ref(vk('vd.eol'))})=1`,
+            name: `${CONTAINER}: ${PV}: the release branch is end-of-life`,
+            priority: 'AVERAGE',
+            description:
+              'The vendor no longer supports the release branch of the installed version: move to a supported one. See the "End of life date" item.',
+            tags: tags(['scope', 'security']),
+          },
+        ],
+      },
+    ),
+    s(
+      'vd.eol.date',
+      'End of life date',
+      'CHAR',
+      '$.eolDate',
+      "When the installed version's release branch reaches (or reached) end of life; empty when unknown.",
+    ),
+    s(
+      'vd.cvss.max',
+      'Max CVSS',
+      'FLOAT',
+      '$.maxCvss',
+      'The highest CVSS score among the advisories that affect the installed version; 0 when none does.',
+    ),
+    s(
+      'vd.kev',
+      'Advisories in CISA KEV',
+      'UNSIGNED',
+      '$.kev',
+      'Advisories affecting the installed version that are known to be exploited (CISA KEV).',
+    ),
+    s(
+      'vd.vulns',
+      'Advisories',
+      'UNSIGNED',
+      '$.vulns.total',
+      'Security advisories affecting the installed version.',
+      {
+        trigger_prototypes: [
+          {
+            uuid: zabbixUuid('trigger:vulns'),
+            expression: `last(${ref(vk('vd.vulns'))})>0`,
+            name: `${CONTAINER}: ${PV} is affected by known vulnerabilities`,
+            opdata: 'Advisories: {ITEM.LASTVALUE1}',
+            priority: 'WARNING',
+            description:
+              'Advisories below the CVSS threshold affect the installed version. The "Worst advisory" item names the worst one and the release that fixes it.',
+            dependencies: [{ name: HIGH, expression: HIGH_EXPRESSION }],
+            tags: tags(['scope', 'security']),
+          },
+        ],
+      },
+    ),
+    s(
+      'vd.vulns.critical',
+      'Advisories: critical',
+      'UNSIGNED',
+      '$.vulns.critical',
+      'Affecting advisories of critical severity.',
+    ),
+    s(
+      'vd.vulns.high',
+      'Advisories: high',
+      'UNSIGNED',
+      '$.vulns.high',
+      'Affecting advisories of high severity.',
+    ),
+    s(
+      'vd.vulns.medium',
+      'Advisories: medium',
+      'UNSIGNED',
+      '$.vulns.medium',
+      'Affecting advisories of medium severity.',
+    ),
+    s('vd.vulns.low', 'Advisories: low', 'UNSIGNED', '$.vulns.low', 'Affecting advisories of low severity.'),
+    s(
+      'vd.worst',
+      'Worst advisory',
+      'TEXT',
+      '$.worst',
+      'The worst advisory affecting the installed version (KEV first, then the highest CVSS): id, severity, score and the release that fixes this version, with its link.',
+    ),
+    s(
+      'vd.others',
+      'Other advisories',
+      'TEXT',
+      '$.others',
+      'The other affecting advisories, worst first, at most 10.',
+    ),
+    s(
+      'vd.stale',
+      'Product data stale',
+      'UNSIGNED',
+      '$.stale',
+      'VersionDrift could not collect this product recently: the verdict is from its last good data.',
+      {
+        valuemap: { name: YES_NO },
+        trigger_prototypes: [
+          {
+            uuid: zabbixUuid('trigger:stale'),
+            expression: `last(${ref(vk('vd.stale'))})=1`,
+            name: `${CONTAINER}: VersionDrift has no fresh data on {#VD.PRODUCT}`,
+            priority: 'INFO',
+            description:
+              "The product's sources failed in the last collections: new releases and advisories may be missing. See https://versiondrift.dev/status.",
+            tags: tags(['scope', 'notice']),
+          },
+        ],
+      },
+    ),
+  ];
+
+  const productTriggers: Obj[] = [
+    {
+      uuid: zabbixUuid('trigger:high'),
+      expression: HIGH_EXPRESSION,
+      name: HIGH,
+      opdata: 'Max CVSS: {ITEM.LASTVALUE1}, KEV: {ITEM.LASTVALUE2}, worst: {ITEM.LASTVALUE3}',
+      priority: 'HIGH',
+      description:
+        'An advisory with a CVSS score at or above {$VD.CVSS.HIGH}, or one known to be exploited (CISA KEV), affects the installed version. Update to the release named in "fixed in". The threshold can be set per container: the VD.CVSS.HIGH macro with the container name as context.',
+      tags: tags(['scope', 'security']),
+    },
+    {
+      uuid: zabbixUuid('trigger:update'),
+      expression: `last(${ref(vk('vd.newer'))})>0 and {$VD.UPDATE.ALERT:"{#NAME}"}=1 and length(last(${ref(vk('vd.latest.track'))}))>0`,
+      name: `${CONTAINER}: ${PV}: an update is available in its track`,
+      opdata: 'Newer releases: {ITEM.LASTVALUE1}, latest: {ITEM.LASTVALUE2}',
+      priority: 'INFO',
+      description:
+        "Newer releases exist in the installed version's track. Silence it for one container by setting the VD.UPDATE.ALERT macro with the container name as context to 0 (vulnerabilities and end of life still alert).",
+      tags: tags(['scope', 'notice']),
+    },
+    {
+      uuid: zabbixUuid('trigger:major'),
+      expression: `last(${ref(vk('vd.major'))})=1 and {$VD.MAJOR.ALERT:"{#NAME}"}=1 and length(last(${ref(vk('vd.latest'))}))>0`,
+      name: `${CONTAINER}: {#VD.PRODUCT}: a new major release is available`,
+      opdata: 'Latest: {ITEM.LASTVALUE2}',
+      priority: 'INFO',
+      description:
+        'A newer release line than the installed one exists. Silence it for one container by setting the VD.MAJOR.ALERT macro with the container name as context to 0, or for all by setting the macro itself to 0.',
+      tags: tags(['scope', 'notice']),
+    },
+  ];
+
+  const template = {
+    uuid: zabbixUuid('template'),
+    template: T,
+    name: T,
+    description: [
+      'How far the software in your Docker containers has drifted from upstream: for each container whose image VersionDrift knows, the installed version, the latest release, the advisories that affect it (CVSS, CISA KEV) and the end of life of its branch — from the VersionDrift feed (https://versiondrift.dev).',
+      '',
+      'Needs Zabbix agent 2 with access to the Docker socket (as "Docker by Zabbix agent 2", with which it can be linked together) and a Zabbix server or proxy that reaches the feed (the VD.FEED.URL macro). Setup and macros: https://github.com/DamirManyapov/versiondrift/tree/main/integrations/zabbix',
+      '',
+      `Generated from the VersionDrift modules: ${Object.keys(images.images).length} images.`,
+    ].join('\n'),
+    vendor: { name: 'VersionDrift', version: '8.0-1' },
+    groups: [{ name: 'Templates/Applications' }],
+    items: [
+      {
+        uuid: zabbixUuid('item:vd.feed.get'),
+        name: 'VersionDrift: feed index (raw)',
+        type: 'HTTP_AGENT',
+        key: 'vd.feed.get',
+        delay: '1h',
+        history: '0',
+        value_type: 'TEXT',
+        timeout: '15s',
+        url: '{$VD.FEED.URL}/index.json',
+        description: 'The feed index, only for its date.',
+        tags: tags(['component', 'raw']),
+      },
+      {
+        uuid: zabbixUuid('item:vd.feed.generated'),
+        name: 'VersionDrift: feed generated at',
+        type: 'DEPENDENT',
+        key: 'vd.feed.generated',
+        history: '30d',
+        trends: '0',
+        units: 'unixtime',
+        description:
+          'When the feed was last generated (daily on feed.versiondrift.dev; through a self-hosted mirror, the feed it last synced).',
+        preprocessing: [jsonPath('$.generatedAt'), js(FEED_SCRIPT), heartbeat('6h')],
+        master_item: { key: 'vd.feed.get' },
+        tags: tags(['component', 'versiondrift']),
+        triggers: [
+          {
+            uuid: zabbixUuid('trigger:feed'),
+            expression: `fuzzytime(${ref('vd.feed.generated')},{$VD.FEED.STALE})=0 or nodata(${ref('vd.feed.generated')},{$VD.FEED.STALE})=1`,
+            name: 'VersionDrift: the feed is not updated for more than {$VD.FEED.STALE} or is unavailable',
+            opdata: 'Generated: {ITEM.LASTVALUE1}',
+            priority: 'WARNING',
+            description:
+              "Verdicts are only as fresh as the feed. Check that the server reaches {$VD.FEED.URL}, and https://versiondrift.dev/status (or the self-hosted instance's feed sync).",
+            tags: tags(['scope', 'availability']),
+          },
+        ],
+      },
+    ],
+    discovery_rules: [
+      {
+        uuid: zabbixUuid(`discovery:${DISCOVERY}`),
+        name: 'VersionDrift: containers discovery',
+        key: DISCOVERY,
+        delay: '15m',
+        filter: {
+          evaltype: 'AND',
+          conditions: [
+            { macro: '{#NAME}', value: '{$VD.LLD.FILTER.NAME.MATCHES}' },
+            { macro: '{#NAME}', value: '{$VD.LLD.FILTER.NAME.NOT_MATCHES}', operator: 'NOT_MATCHES_REGEX' },
+          ],
+        },
+        description:
+          'Running containers. The key differs from the one of "Docker by Zabbix agent 2" (docker.containers.discovery[false]) only by the quotes, so both templates can be linked to one host.',
+        item_prototypes: containerItems,
+      },
+      {
+        uuid: zabbixUuid('discovery:vd.discovery'),
+        name: 'VersionDrift: product of container {#NAME}',
+        type: 'DEPENDENT',
+        key: vk('vd.discovery'),
+        description: "One row when the container's product and version are known: its status-table items.",
+        item_prototypes: productItems,
+        trigger_prototypes: productTriggers,
+        parent_discovery_rule: { key: DISCOVERY },
+        master_item: { key: INFO },
+        preprocessing: [js(DISCOVERY_SCRIPT), heartbeat('1h')],
+      },
+    ],
+    tags: tags(['class', 'software'], ['target', 'versiondrift']),
+    macros: [
+      {
+        macro: '{$VD.FEED.URL}',
+        value: 'https://feed.versiondrift.dev/v1',
+        description:
+          'The feed, without a trailing slash; a self-hosted VersionDrift serves its verified mirror at https://<instance>/feed/v1.',
+      },
+      {
+        macro: '{$VD.FEED.STALE}',
+        value: '2d',
+        description: 'Alert when the feed is older than this, or unavailable for this long.',
+      },
+      {
+        macro: '{$VD.CVSS.HIGH}',
+        value: '7',
+        description:
+          'CVSS score from which an affecting advisory raises a High problem (below it: Warning). Per container: {$VD.CVSS.HIGH:"<container>"}.',
+      },
+      {
+        macro: '{$VD.UPDATE.ALERT}',
+        value: '1',
+        description:
+          'Set to 0 to silence "update available in its track", e.g. {$VD.UPDATE.ALERT:"timescaledb"}=0 for a container held back on purpose.',
+      },
+      {
+        macro: '{$VD.MAJOR.ALERT}',
+        value: '1',
+        description:
+          'Set to 0 to silence "a new major release is available" (per container: {$VD.MAJOR.ALERT:"<container>"}).',
+      },
+      {
+        macro: '{$VD.IMAGES}',
+        value: '{}',
+        description:
+          'Your own images, as JSON: {"registry.example.com/team/n8n": "n8n", "acme/pg": {"product": "postgresql", "env": {"name": "PG_VERSION", "regex": "^(\\\\d+\\\\.\\\\d+)"}}} — an images.json entry (product, label, env, tag) or just the product id. Takes precedence over the built-in table.',
+      },
+      {
+        macro: '{$VD.LLD.FILTER.NAME.MATCHES}',
+        value: '.*',
+        description: 'Discover containers whose name matches this regex.',
+      },
+      {
+        macro: '{$VD.LLD.FILTER.NAME.NOT_MATCHES}',
+        value: 'CHANGE_IF_NEEDED',
+        description: 'Skip containers whose name matches this regex.',
+      },
+      {
+        macro: '{$VD.CONTAINER.INTERVAL}',
+        value: '15m',
+        description: "How often the container's image and version are read.",
+      },
+      {
+        macro: '{$VD.STATUS.INTERVAL}',
+        value: '1h',
+        description:
+          'How often the status table is fetched (a few kB compressed, cached by the CDN). A new version gets its verdict at the next fetch.',
+      },
+    ],
+    valuemaps: [
+      {
+        uuid: zabbixUuid(`valuemap:${YES_NO}`),
+        name: YES_NO,
+        mappings: [
+          { value: '0', newvalue: 'No' },
+          { value: '1', newvalue: 'Yes' },
+        ],
+      },
+    ],
+  };
+
+  const document = {
+    zabbix_export: {
+      version: '8.0',
+      template_groups: [{ uuid: 'a571c0d144b14fd4a87a9d9b2aa9fcd6', name: 'Templates/Applications' }],
+      templates: [template],
+    },
+  };
+  return stringify(document, { lineWidth: 0, blockQuote: 'literal' });
+}

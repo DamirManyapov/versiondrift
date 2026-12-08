@@ -5,6 +5,7 @@ design/
 products/
 # Generated.
 schemas/
+integrations/zabbix/template_versiondrift.yaml
 pnpm-lock.yaml
 # Recorded data must stay byte-for-byte as recorded.
 **/test/fixtures/

@@ -53,6 +53,14 @@ jobs:
             exit 1
           }
 
+      - name: The Zabbix template carries the current image table
+        run: |
+          pnpm zabbix:gen
+          git diff --exit-code -- integrations/zabbix/ || {
+            echo "::error::integrations/zabbix/ is out of date (a module's detect: docker changed): run pnpm zabbix:gen and commit the result"
+            exit 1
+          }
+
   e2e:
     name: end-to-end (Playwright)
     runs-on: ubuntu-latest
