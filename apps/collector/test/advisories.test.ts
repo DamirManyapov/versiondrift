@@ -3,6 +3,7 @@ import { parse } from '@versiondrift/core';
 import type { Module, Release } from '@versiondrift/schema';
 import { describe, expect, it } from 'vitest';
 import {
+  datedByFix,
   linkAdvisories,
   mergeAdvisories,
   noteAdvisories,
@@ -73,6 +74,31 @@ describe('mergeAdvisories', () => {
       new Set(),
     );
     expect(merged.map((a) => a.id)).toEqual(['CVE-2', 'CVE-1']);
+  });
+});
+
+describe('datedByFix', () => {
+  const release = (version: string, date: string | null) => ({ version, date }) as Release;
+
+  it('dates an advisory without a date by the earliest release that fixes it', () => {
+    const undated = adv({
+      published: null,
+      affected: [
+        { introduced: '17.0', fixed: '17.12' },
+        { introduced: '16.0', fixed: '16.16' },
+        { introduced: '15.0', fixed: '15.99' },
+      ],
+    });
+    const releases = [
+      release('17.12', '2026-11-12T00:00:00Z'),
+      release('16.16', '2026-11-11T00:00:00Z'),
+      release('16.15', '2026-08-13T00:00:00Z'),
+    ];
+    expect(datedByFix([undated], releases)[0]?.published).toBe('2026-11-11T00:00:00Z');
+    expect(datedByFix([adv({ affected: undated.affected })], releases)[0]?.published).toBe(
+      '2026-09-01T00:00:00Z',
+    );
+    expect(datedByFix([undated], [release('17.12', null)])[0]?.published).toBeNull();
   });
 });
 

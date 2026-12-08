@@ -103,6 +103,7 @@ maintainers: ["@github-handle"]  # who to ping when the module breaks
 | `ghsa` | GitHub Security Advisories | either `repo` (repository advisories) or `ecosystem`+`package` | advisories with ranges |
 | `nvd` | NVD CVE API 2.0 | `cpe` | CVEs + CVSS + CPE ranges |
 | `msrc` | Microsoft Security Update Guide | `products` (as MSRC names them: `Windows Server 2022`), `months?` (6) | CVEs rated Critical or exploited, each fixed in an exact build |
+| `postgresql` | PostgreSQL's security page (`www.postgresql.org/support/security/`) | — | every CVE of the supported majors with the fixed minor of each affected major (unsupported ones included), component and CVSS 3.1, on the day of the release; dated by the fixing release |
 | `debian` | Debian Security Tracker | `packages: [..] \| fromInventory` | DSA/DLA per release |
 | `kev` | CISA KEV catalog (global, not per module) | — | "known exploited" flag by CVE id |
 | `manual` | products with no machine-readable source | `file: products/<id>.releases.yaml` | releases maintained by hand |

@@ -201,6 +201,35 @@ describe('advisory sources', () => {
     expect(cve?.title).toMatch(/Remote Code Execution Vulnerability$/);
   });
 
+  it("postgresql: the project's own CVE table, one range per affected major", async () => {
+    const list = await fetchAdvisories({ type: 'postgresql' }, ctx('postgresql'));
+    expect(list).toHaveLength(118);
+    expect(list.every((a) => a.affected.length > 0 && a.source === 'vendor' && a.published === null)).toBe(
+      true,
+    );
+    // 14 is no longer supported, but the rows of the supported majors' pages still give its fix.
+    expect(list.find((a) => a.id === 'CVE-2026-116335')).toMatchObject({
+      severity: 'high',
+      cvss: { score: 8.8, vector: 'CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H', version: '3.1' },
+      url: 'https://www.postgresql.org/support/security/CVE-2026-116335/',
+      affected: [
+        { introduced: '18.0', fixed: '18.7' },
+        { introduced: '17.0', fixed: '17.12' },
+        { introduced: '16.0', fixed: '16.16' },
+        { introduced: '15.0', fixed: '15.20' },
+        { introduced: '14.0', fixed: '14.25' },
+      ],
+    });
+    // NVD gives this one ranges for 14–17 too; the project lists 18 only.
+    expect(list.find((a) => a.id === 'CVE-2026-16238')?.affected).toEqual([
+      { introduced: '18.0', fixed: '18.6' },
+    ]);
+    // Components other than the server are named in the title.
+    expect(list.find((a) => a.id === 'CVE-2026-116330')?.title).toBe(
+      'PostgreSQL pg_dump tar restore.sql fails to block psql command injection (client)',
+    );
+  });
+
   it('osv: OSV events become ranges; the CVE alias becomes the id', async () => {
     const list = await fetchAdvisories({ type: 'osv', ecosystem: 'npm', package: 'minimist' }, ctx('osv'));
     const cve = list.find((a) => a.id === 'CVE-2021-44906');

@@ -26,7 +26,13 @@ import {
   type Module,
   type Release,
 } from '@versiondrift/schema';
-import { linkAdvisories, mergeAdvisories, noteAdvisories, perBranchRanges } from './advisories.ts';
+import {
+  datedByFix,
+  linkAdvisories,
+  mergeAdvisories,
+  noteAdvisories,
+  perBranchRanges,
+} from './advisories.ts';
 import { sourceLinks } from './links.ts';
 
 export interface CollectContext {
@@ -391,10 +397,10 @@ export async function collectProduct(
     a.sortKey < b.sortKey ? 1 : a.sortKey > b.sortKey ? -1 : 0,
   );
   // Fixes the notes rate whose advisories are not public yet (docs/04 "Advisories from release notes").
-  const advisories = [
-    ...sourceAdvisories,
-    ...ranged(noteAdvisories(sorted, sourceAdvisories, ctx.kev ?? new Set())),
-  ].sort((a, b) => (b.published ?? '').localeCompare(a.published ?? '') || a.id.localeCompare(b.id));
+  const advisories = datedByFix(
+    [...sourceAdvisories, ...ranged(noteAdvisories(sorted, sourceAdvisories, ctx.kev ?? new Set()))],
+    sorted,
+  ).sort((a, b) => (b.published ?? '').localeCompare(a.published ?? '') || a.id.localeCompare(b.id));
   const releases = linkAdvisories(module, sorted, advisories);
   if (releases.length === 0) {
     return {

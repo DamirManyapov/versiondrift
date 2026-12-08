@@ -899,6 +899,20 @@
             "url"
           ],
           "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "postgresql"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "additionalProperties": false,
+          "description": "PostgreSQL's security page (www.postgresql.org/support/security/): CVEs with the fixed minor of each major, on release day."
         }
       ]
     },

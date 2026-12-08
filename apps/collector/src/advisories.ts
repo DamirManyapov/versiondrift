@@ -55,6 +55,21 @@ export function mergeAdvisories(lists: RawAdvisory[][], kev: ReadonlySet<string>
 }
 
 /**
+ * An advisory without a date (PostgreSQL's security page gives none) dates from the earliest release that fixes it:
+ * such vendors publish the advisory with the fix. A source with a date (NVD, merged in) takes precedence.
+ */
+export function datedByFix(advisories: Advisory[], releases: Release[]): Advisory[] {
+  const dates = new Map(releases.flatMap((r) => (r.date ? [[r.version, r.date] as const] : [])));
+  return advisories.map((a) => {
+    if (a.published) return a;
+    const date = a.affected
+      .flatMap((range) => (range.fixed && dates.has(range.fixed) ? [dates.get(range.fixed)!] : []))
+      .sort()[0];
+    return date ? { ...a, published: date } : a;
+  });
+}
+
+/**
  * advisoryRanges: per-branch (PHP): a vendor that lists every affected supported line writes "< 8.3.32" meaning the
  * 8.3 line only. Such a bound without a lower one starts at its own line (8.3.0), so 8.2.x is not taken as affected
  * by a fix that never reached it because the bug is not there.

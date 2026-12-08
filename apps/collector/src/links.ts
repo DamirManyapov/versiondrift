@@ -38,6 +38,8 @@ function linkFor(source: ReleaseSource | SecuritySource | EolSource): string | u
       return 'https://security-tracker.debian.org/tracker/';
     case 'msrc':
       return 'https://msrc.microsoft.com/update-guide';
+    case 'postgresql':
+      return 'https://www.postgresql.org/support/security/';
     case 'pointer':
     case 'apt':
     case 'debian-changelog':

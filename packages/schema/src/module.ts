@@ -325,11 +325,16 @@ const DebianSource = z.strictObject({
 
 const RssSecuritySource = z.strictObject({ type: z.literal('rss'), url: httpUrl });
 
-const SECURITY_SOURCE_TYPES = ['osv', 'ghsa', 'nvd', 'msrc', 'debian', 'rss'] as const;
+const PostgresqlSecuritySource = z.strictObject({ type: z.literal('postgresql') }).meta({
+  description:
+    "PostgreSQL's security page (www.postgresql.org/support/security/): CVEs with the fixed minor of each major, on release day.",
+});
+
+const SECURITY_SOURCE_TYPES = ['osv', 'ghsa', 'nvd', 'msrc', 'debian', 'rss', 'postgresql'] as const;
 export const SecuritySource = z
   .discriminatedUnion(
     'type',
-    [OsvSource, GhsaSource, NvdSource, MsrcSource, DebianSource, RssSecuritySource],
+    [OsvSource, GhsaSource, NvdSource, MsrcSource, DebianSource, RssSecuritySource, PostgresqlSecuritySource],
     {
       error: unknownType(SECURITY_SOURCE_TYPES),
     },

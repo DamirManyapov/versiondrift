@@ -110,10 +110,19 @@ Security sources as implemented (S3-T1, verified 2026-09):
   looked up in batches. Each entry names the fixing build: the range runs from the base build
   (`10.0.20348.0`) to the regular security update's `fixedBuildNumber` (hotpatch builds are another line). `source:
   vendor`, linked to the Security Update Guide page.
+- **postgresql**: PostgreSQL's security page. The index names the supported majors (the links before its "Unsupported
+  versions" paragraph); each major's page (`/support/security/17/`) has a row per CVE that affects it: the affected
+  majors, the fixed minors (`18.7, 17.12, 16.16, 15.20, 14.25`), the component and the CVSS 3.1 score with its vector.
+  Each affected major with a fix becomes a range `{ introduced: "17.0", fixed: "17.12" }`; rows of the different
+  pages are merged by CVE. Components other than the core server are named in the title ("… (client)"). `source:
+  vendor`, ahead of NVD in the merge: on the release day NVD has no ranges for most of them, and its CPE ranges now
+  and then name majors the bug is not in (CVE-2026-16238: NVD 14–18, the project 18 only). The page has no dates.
+- Advisories without a date (`postgresql`) are dated by the earliest release that fixes them (`datedByFix`), unless
+  a merged source gives one.
 - `debian` and `rss` security sources yield no advisories yet (per-package Debian data needs the self-hosted inventory;
   RSS announcements carry no version ranges) — they are listed as source links only.
 - Merge: one advisory per vulnerability, keyed by CVE id and aliases; ranges from the most precise source (GHSA, OSV,
-  then NVD) that has any; CVSS from the first source with a score; `kev` from the catalog; newest first. If every
+  the vendor's own data, then NVD) that has any; CVSS from the first source with a score; `kev` from the catalog; newest first. If every
   security source of a module fails, its previous advisories stay.
 - Linking: a release that is some advisory's `fixed` version gets a synthetic item "Fixes CVE-…: title"
   (`classifiedBy: advisory`) unless its own items already reference the CVE/GHSA; exploited (KEV) ones first, then by

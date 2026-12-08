@@ -10,6 +10,7 @@ logo: simpleicons:postgresql
 description: Open-source object-relational database.
 versionScheme: loose             # 18.6; each major is a branch
 tracks:
+  - { id: "19", match: '^19\.' }
   - { id: "18", match: '^18\.' }
   - { id: "17", match: '^17\.' }
   - { id: "16", match: '^16\.' }
@@ -29,6 +30,9 @@ sources:
       url: https://www.postgresql.org/docs/release/{version}/
       select: '#docContent'
   security:
+    # The project's own table first: complete on release day, ranges per major. NVD adds CVEs of majors no longer
+    # supported (only the supported majors' pages are read) and earlier publication dates.
+    - { type: postgresql }
     - { type: nvd, cpe: "cpe:2.3:a:postgresql:postgresql" }
   eol: { type: endoflife, product: postgresql }
 detect:
