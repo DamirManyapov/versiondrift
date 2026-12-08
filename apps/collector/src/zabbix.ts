@@ -387,21 +387,6 @@ export function zabbixTemplate(images: Images): string {
       'UNSIGNED',
       '$.vulns.total',
       'Security advisories affecting the installed version.',
-      {
-        trigger_prototypes: [
-          {
-            uuid: zabbixUuid('trigger:vulns'),
-            expression: `last(${ref(pk('vd.vulns'))})>0`,
-            name: `${CONTAINER}: ${PV} is affected by known vulnerabilities`,
-            opdata: 'Advisories: {ITEM.LASTVALUE1}',
-            priority: 'WARNING',
-            description:
-              'Advisories below the CVSS threshold affect the installed version. The "Worst advisory" item names the worst one and the release that fixes it.',
-            dependencies: [{ name: HIGH, expression: HIGH_EXPRESSION }],
-            tags: tags(['scope', 'security']),
-          },
-        ],
-      },
     ),
     s(
       'vd.vulns.critical',
@@ -463,6 +448,19 @@ export function zabbixTemplate(images: Images): string {
   ];
 
   const productTriggers: Obj[] = [
+    {
+      uuid: zabbixUuid('trigger:vulns'),
+      // The High condition is excluded here too: on the first value Zabbix evaluates both triggers at once, before
+      // the dependency can hold this one back.
+      expression: `last(${ref(pk('vd.vulns'))})>0 and last(${ref(pk('vd.cvss.max'))})<{$VD.CVSS.HIGH:"{#VD.CONTAINER}"} and last(${ref(pk('vd.kev'))})=0`,
+      name: `${CONTAINER}: ${PV} is affected by known vulnerabilities`,
+      opdata: 'Advisories: {ITEM.LASTVALUE1}, max CVSS: {ITEM.LASTVALUE2}',
+      priority: 'WARNING',
+      description:
+        'Advisories below the CVSS threshold affect the installed version. The "Worst advisory" item names the worst one and the release that fixes it.',
+      dependencies: [{ name: HIGH, expression: HIGH_EXPRESSION }],
+      tags: tags(['scope', 'security']),
+    },
     {
       uuid: zabbixUuid('trigger:high'),
       expression: HIGH_EXPRESSION,

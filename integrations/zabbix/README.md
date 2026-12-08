@@ -69,7 +69,7 @@ configuration, and the item keeps no history (`history: 0`), so the raw value is
 |---|---|---|
 | High | an advisory with CVSS ≥ `{$VD.CVSS.HIGH}` (7) or in CISA KEV affects the version; opdata names the worst one and its fix | raise `{$VD.CVSS.HIGH:"<container>"}` |
 | Average | the release branch is end-of-life | — |
-| Warning | advisories below the threshold affect the version (depends on the High one) | — |
+| Warning | advisories affect the version, none at or above the threshold or in KEV (so it never opens together with High) | — |
 | Info | an update is available in the version's track | `{$VD.UPDATE.ALERT:"<container>"}=0` |
 | Info | a new major release is available | `{$VD.MAJOR.ALERT:"<container>"}=0`, or `{$VD.MAJOR.ALERT}=0` |
 | Info | VersionDrift has no fresh data on the product (its collection is failing) | — |

@@ -93,7 +93,7 @@ describe('Zabbix template', () => {
       ])
         expect(new Set(keysIn(trigger.expression as string))).toEqual(new Set([item.key]));
     const multi = rules.flatMap((r) => r.trigger_prototypes ?? []);
-    expect(multi.length).toBe(3);
+    expect(multi.length).toBe(4);
     for (const trigger of multi)
       expect(new Set(keysIn(trigger.expression as string)).size).toBeGreaterThan(1);
   });

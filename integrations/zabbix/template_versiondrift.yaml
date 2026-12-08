@@ -500,19 +500,6 @@ zabbix_export:
               value_type: UNSIGNED
               description: Security advisories affecting the installed version.
               tags: *a2
-              trigger_prototypes:
-                - uuid: 70ab4df512134d5fbceb604b121293e6
-                  expression: last(/VersionDrift/vd.vulns[{#NAME},{#VD.PRODUCT}])>0
-                  name: "Container {#VD.CONTAINER}: {#VD.PRODUCT} {#VD.VERSION} is affected by known vulnerabilities"
-                  opdata: "Advisories: {ITEM.LASTVALUE1}"
-                  priority: WARNING
-                  description: Advisories below the CVSS threshold affect the installed version. The "Worst advisory" item names the worst one and the release that fixes it.
-                  dependencies:
-                    - name: 'Container {#VD.CONTAINER}: {#VD.PRODUCT} {#VD.VERSION} is affected by a vulnerability with CVSS ≥ {$VD.CVSS.HIGH:"{#VD.CONTAINER}"} or in CISA KEV'
-                      expression: (last(/VersionDrift/vd.cvss.max[{#NAME},{#VD.PRODUCT}])>={$VD.CVSS.HIGH:"{#VD.CONTAINER}"} or last(/VersionDrift/vd.kev[{#NAME},{#VD.PRODUCT}])>0) and length(last(/VersionDrift/vd.worst[{#NAME},{#VD.PRODUCT}]))>0
-                  tags:
-                    - tag: scope
-                      value: security
               preprocessing:
                 - type: JSONPATH
                   parameters:
@@ -658,6 +645,18 @@ zabbix_export:
               master_item:
                 key: vd.status.get[{#NAME},{#VD.PRODUCT}]
           trigger_prototypes:
+            - uuid: 70ab4df512134d5fbceb604b121293e6
+              expression: last(/VersionDrift/vd.vulns[{#NAME},{#VD.PRODUCT}])>0 and last(/VersionDrift/vd.cvss.max[{#NAME},{#VD.PRODUCT}])<{$VD.CVSS.HIGH:"{#VD.CONTAINER}"} and last(/VersionDrift/vd.kev[{#NAME},{#VD.PRODUCT}])=0
+              name: "Container {#VD.CONTAINER}: {#VD.PRODUCT} {#VD.VERSION} is affected by known vulnerabilities"
+              opdata: "Advisories: {ITEM.LASTVALUE1}, max CVSS: {ITEM.LASTVALUE2}"
+              priority: WARNING
+              description: Advisories below the CVSS threshold affect the installed version. The "Worst advisory" item names the worst one and the release that fixes it.
+              dependencies:
+                - name: 'Container {#VD.CONTAINER}: {#VD.PRODUCT} {#VD.VERSION} is affected by a vulnerability with CVSS ≥ {$VD.CVSS.HIGH:"{#VD.CONTAINER}"} or in CISA KEV'
+                  expression: (last(/VersionDrift/vd.cvss.max[{#NAME},{#VD.PRODUCT}])>={$VD.CVSS.HIGH:"{#VD.CONTAINER}"} or last(/VersionDrift/vd.kev[{#NAME},{#VD.PRODUCT}])>0) and length(last(/VersionDrift/vd.worst[{#NAME},{#VD.PRODUCT}]))>0
+              tags:
+                - tag: scope
+                  value: security
             - uuid: 7e2ab95b7a394ca2b6500de3f78273c1
               expression: (last(/VersionDrift/vd.cvss.max[{#NAME},{#VD.PRODUCT}])>={$VD.CVSS.HIGH:"{#VD.CONTAINER}"} or last(/VersionDrift/vd.kev[{#NAME},{#VD.PRODUCT}])>0) and length(last(/VersionDrift/vd.worst[{#NAME},{#VD.PRODUCT}]))>0
               name: 'Container {#VD.CONTAINER}: {#VD.PRODUCT} {#VD.VERSION} is affected by a vulnerability with CVSS ≥ {$VD.CVSS.HIGH:"{#VD.CONTAINER}"} or in CISA KEV'
