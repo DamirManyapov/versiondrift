@@ -1,5 +1,7 @@
 # yaml-language-server: $schema=../schemas/module.schema.json
 # Verified against the live sources on 2026-09-26 (S1-T7); notes from the branches' ChangeLog added the same day.
+# 8.0 LTS (released 2026-11-05) added on 2026-12-08. A new branch needs a track and its ChangeLog line below.
+# Server, proxy and agents (agentd, agent 2) share one version: they all follow these tracks.
 id: zabbix
 name: Zabbix
 vendor: Zabbix SIA
@@ -11,6 +13,7 @@ versionScheme: semver
 tagFilter:
   include: '^\d+\.\d+\.\d+$'
 tracks:
+  - { id: "8.0", match: '^8\.0\.', label: LTS }
   - { id: "7.4", match: '^7\.4\.' }
   - { id: "7.0", match: '^7\.0\.', label: LTS }
   - { id: "6.0", match: '^6\.0\.', label: LTS }
@@ -18,12 +21,16 @@ releaseNotesUrl: https://www.zabbix.com/rn/rn{version}
 sources:
   releases: { type: github, repo: zabbix/zabbix, useTags: true }   # a mirror: tags only
   releasesExtra:                 # notes: the ChangeLog of each supported release branch
+    - { type: changelog, dialect: zabbix, url: https://raw.githubusercontent.com/zabbix/zabbix/release/8.0/ChangeLog }
     - { type: changelog, dialect: zabbix, url: https://raw.githubusercontent.com/zabbix/zabbix/release/7.4/ChangeLog }
     - { type: changelog, dialect: zabbix, url: https://raw.githubusercontent.com/zabbix/zabbix/release/7.0/ChangeLog }
     - { type: changelog, dialect: zabbix, url: https://raw.githubusercontent.com/zabbix/zabbix/release/6.0/ChangeLog }
   security:
     - { type: nvd, cpe: "cpe:2.3:a:zabbix:zabbix" }
   eol: { type: endoflife, product: zabbix }
-detect:
-  - command: { run: "zabbix_server -V", regex: 'v(\d+\.\d+\.\d+)' }
+detect:                          # `-V` prints "zabbix_server (Zabbix) 8.0.0"
+  - command: { run: "zabbix_server -V", regex: '\(Zabbix\) (\d+\.\d+\.\d+)' }
+  - command: { run: "zabbix_proxy -V", regex: '\(Zabbix\) (\d+\.\d+\.\d+)' }
+  - command: { run: "zabbix_agent2 -V", regex: '\(Zabbix\) (\d+\.\d+\.\d+)' }
+  - command: { run: "zabbix_agentd -V", regex: '\(Zabbix\) (\d+\.\d+\.\d+)' }
 maintainers: ["@DamirManyapov"]
