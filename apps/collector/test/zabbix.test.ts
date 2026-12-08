@@ -93,7 +93,7 @@ describe('Zabbix template', () => {
       ])
         expect(new Set(keysIn(trigger.expression as string))).toEqual(new Set([item.key]));
     const multi = rules.flatMap((r) => r.trigger_prototypes ?? []);
-    expect(multi.length).toBe(4);
+    expect(multi.length).toBe(5);
     for (const trigger of multi)
       expect(new Set(keysIn(trigger.expression as string)).size).toBeGreaterThan(1);
   });
@@ -250,6 +250,18 @@ describe('status script', () => {
         'GHSA-9p7v-45m2-wxgj (high, CVSS 8.7, fixed in 2.47.0) https://github.com/n8n-io/n8n/security/advisories/GHSA-9p7v-45m2-wxgj',
       others: 'GHSA-a, GHSA-b',
     });
+  });
+
+  it('counts the days to the end of life of the branch, when it is known', () => {
+    const withEol = (eolDate: string) =>
+      JSON.stringify({ ...table, versions: { '2.44.6': { ...verdict, eolDate } } });
+    const days = Math.ceil((Date.parse('2029-11-08T00:00:00Z') - Date.now()) / 86_400_000);
+    expect(run(STATUS, withEol('2029-11-08'), { '{#VD.VERSION}': '2.44.6' })).toMatchObject({
+      eolDate: '2029-11-08',
+      eolDays: days,
+    });
+    expect(run(STATUS, withEol('2020-01-01'), { '{#VD.VERSION}': '2.44.6' })).toMatchObject({ eolDays: 0 });
+    expect(run(STATUS, JSON.stringify(table), { '{#VD.VERSION}': '2.44.6' })).not.toHaveProperty('eolDays');
   });
 
   it('says when the feed has no such version, with every field present', () => {

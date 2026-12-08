@@ -33,7 +33,8 @@ next to "Docker by Zabbix agent 2".
 4. Per mapped container, an HTTP item fetches `{$VD.FEED.URL}/status/{#VD.PRODUCT}.json` (every
    `{$VD.STATUS.INTERVAL}`, 1 h: a few kB compressed, cached by the CDN; a new version gets its verdict at the next
    fetch) and keeps only the verdict on `{#VD.VERSION}`. Dependent items: *VersionDrift status*, *Track*, *Latest in
-   track*, *Latest release*, *Newer releases in track*, *New major available*, *End of life*, *End of life date*,
+   track*, *Latest release*, *Newer releases in track*, *New major available*, *End of life*, *End of life date*, *Days to end
+   of life*,
    *Max CVSS*, *Advisories in CISA KEV*, *Advisories* (total, critical, high, medium, low), *Worst advisory* (id,
    severity, CVSS, the release that fixes this version, link), *Other advisories*, *Product data stale*.
 5. A host-level item reads `{$VD.FEED.URL}/index.json` hourly for the feed's date.
@@ -71,7 +72,8 @@ configuration, and the item keeps no history (`history: 0`), so the raw value is
 | Average | the release branch is end-of-life | — |
 | Warning | advisories affect the version, none at or above the threshold or in KEV (so it never opens together with High) | — |
 | Info | an update is available in the version's track | `{$VD.UPDATE.ALERT:"<container>"}=0` |
-| Info | a new major release is available | `{$VD.MAJOR.ALERT:"<container>"}=0`, or `{$VD.MAJOR.ALERT}=0` |
+| Warning | the release branch ends support within `{$VD.MAJOR.EOL.LEAD}` days (180): plan the move to a newer line; opdata gives the days left and the latest release | `{$VD.MAJOR.EOL.LEAD:"<container>"}=0` |
+| Info | a new major release is available, and the end of life of the installed branch is unknown (when it is known, the Warning above speaks in time instead) | `{$VD.MAJOR.ALERT:"<container>"}=0`, or `{$VD.MAJOR.ALERT}=0` |
 | Info | VersionDrift has no fresh data on the product (its collection is failing) | — |
 | Warning | the feed is older than `{$VD.FEED.STALE}` (2d), or unavailable that long | — |
 
@@ -89,6 +91,7 @@ regex context (`{$VD.UPDATE.ALERT:regex:"^timescale"}`) works too.
 | `{$VD.CVSS.HIGH}` | `7` | CVSS from which an advisory raises High |
 | `{$VD.UPDATE.ALERT}` | `1` | `0`: no "update available" |
 | `{$VD.MAJOR.ALERT}` | `1` | `0`: no "new major release" |
+| `{$VD.MAJOR.EOL.LEAD}` | `180` | days before the branch's end of life from which "ends support" warns; `0`: never |
 | `{$VD.IMAGES}` | `{}` | your own images, JSON (below) |
 | `{$VD.LLD.FILTER.NAME.MATCHES}` | `.*` | containers to discover |
 | `{$VD.LLD.FILTER.NAME.NOT_MATCHES}` | `CHANGE_IF_NEEDED` | containers to skip |

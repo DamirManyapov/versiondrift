@@ -131,7 +131,7 @@ function advisory(a) {
   if (a.fixedIn) parts.push('fixed in ' + a.fixedIn);
   return a.id + ' (' + parts.join(', ') + ') ' + a.url;
 }
-return JSON.stringify({
+var out = {
   generatedAt: Math.floor(Date.parse(table.generatedAt) / 1000),
   stale: table.stale ? 1 : 0,
   latest: table.latest || '',
@@ -147,7 +147,11 @@ return JSON.stringify({
   vulns: v ? v.vulns : { total: 0, critical: 0, high: 0, medium: 0, low: 0, unknown: 0 },
   worst: v && v.worst ? advisory(v.worst) : '',
   others: v ? v.others.join(', ') : ''
-});`;
+};
+// Days left until the branch's end of life (0 once reached); left out when the date is unknown.
+if (v && v.eolDate)
+  out.eolDays = Math.max(0, Math.ceil((Date.parse(v.eolDate + 'T00:00:00Z') - new Date().getTime()) / 86400000));
+return JSON.stringify(out);`;
 
 /**
  * The agent names containers as Docker does, "/n8n": {#VD.CONTAINER} is the name without the slash, for item names,
@@ -367,6 +371,16 @@ export function zabbixTemplate(images: Images): string {
       '$.eolDate',
       "When the installed version's release branch reaches (or reached) end of life; empty when unknown.",
     ),
+    {
+      ...s(
+        'vd.eol.days',
+        'Days to end of life',
+        'UNSIGNED',
+        '$.eolDays',
+        "Days left until the installed version's release branch reaches end of life, 0 once it has; no data when the date is unknown.",
+      ),
+      preprocessing: [{ ...jsonPath('$.eolDays'), error_handler: 'DISCARD_VALUE' }, heartbeat('1d')],
+    },
     s(
       'vd.cvss.max',
       'Max CVSS',
@@ -483,12 +497,24 @@ export function zabbixTemplate(images: Images): string {
     },
     {
       uuid: zabbixUuid('trigger:major'),
-      expression: `last(${ref(pk('vd.major'))})=1 and {$VD.MAJOR.ALERT:"{#VD.CONTAINER}"}=1 and length(last(${ref(pk('vd.latest'))}))>0`,
+      // Only without a known end of life: with one, "ends support soon" says when to move, and nothing before.
+      expression: `last(${ref(pk('vd.major'))})=1 and {$VD.MAJOR.ALERT:"{#VD.CONTAINER}"}=1 and length(last(${ref(pk('vd.latest'))}))>0 and length(last(${ref(pk('vd.eol.date'))}))=0`,
       name: `${CONTAINER}: {#VD.PRODUCT}: a new major release is available`,
       opdata: 'Latest: {ITEM.LASTVALUE2}',
       priority: 'INFO',
       description:
-        'A newer release line than the installed one exists. Silence it for one container by setting the VD.MAJOR.ALERT macro with the container name (no leading slash) as context to 0, or for all by setting the macro itself to 0.',
+        'A newer release line than the installed one exists, and VersionDrift does not know how long the installed line is supported. (When it does, "ends support soon" warns ahead of the end of life instead.) Silence it for one container by setting the VD.MAJOR.ALERT macro with the container name (no leading slash) as context to 0, or for all by setting the macro itself to 0.',
+      tags: tags(['scope', 'notice']),
+    },
+    {
+      uuid: zabbixUuid('trigger:eol-soon'),
+      // The date first: without one the days item has no data, and "false and unknown" is false.
+      expression: `length(last(${ref(pk('vd.eol.date'))}))>0 and last(${ref(pk('vd.eol'))})=0 and last(${ref(pk('vd.eol.days'))})<{$VD.MAJOR.EOL.LEAD:"{#VD.CONTAINER}"} and length(last(${ref(pk('vd.latest'))}))>0`,
+      name: `${CONTAINER}: ${PV}: its release branch ends support on {ITEM.LASTVALUE1}`,
+      opdata: 'Days left: {ITEM.LASTVALUE3}, latest: {ITEM.LASTVALUE4}',
+      priority: 'WARNING',
+      description:
+        'The release branch of the installed version reaches end of life within the VD.MAJOR.EOL.LEAD macro (days, default 180): plan the move to a supported line (the latest release is in the operational data). When the date passes, the end-of-life problem (Average) takes over. Set the macro to 0, for one container with its name as context, to silence it.',
       tags: tags(['scope', 'notice']),
     },
   ];
@@ -611,7 +637,13 @@ export function zabbixTemplate(images: Images): string {
         macro: '{$VD.MAJOR.ALERT}',
         value: '1',
         description:
-          'Set to 0 to silence "a new major release is available" (per container: {$VD.MAJOR.ALERT:"<container>"}).',
+          'Set to 0 to silence "a new major release is available" (per container: {$VD.MAJOR.ALERT:"<container>"}). It fires only for branches without a known end of life.',
+      },
+      {
+        macro: '{$VD.MAJOR.EOL.LEAD}',
+        value: '180',
+        description:
+          'Days before the end of life of the installed branch from which "its release branch ends support" warns, so the move to a newer line is planned in time. 0 turns it off (per container: {$VD.MAJOR.EOL.LEAD:"<container>"}).',
       },
       {
         macro: '{$VD.IMAGES}',
