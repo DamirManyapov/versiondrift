@@ -10,12 +10,12 @@ import { signFile, type SigningKey } from './minisign.ts';
 import type { R2Bucket } from './r2.ts';
 
 /**
- * Index, signature, catalog, versions, health and the offline package change every run and have one URL each;
+ * Index, signature, catalog, versions, health, images and the offline package change every run and have one URL each;
  * product files are also reachable through versioned URLs. An hour-long cache of catalog.json hid a new product
  * from the catalog page while its own page (read through the index) already worked.
  */
 export function cacheControlFor(key: string): string {
-  return /(^|\/)((index|catalog|versions|health)\.json|index\.json\.minisig|versiondrift-feed\.tar\.gz)$/.test(
+  return /(^|\/)((index|catalog|versions|health|images)\.json|index\.json\.minisig|versiondrift-feed\.tar\.gz)$/.test(
     key,
   )
     ? 'public, max-age=300, stale-while-revalidate=3600'

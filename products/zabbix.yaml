@@ -33,4 +33,15 @@ detect:                          # `-V` prints "zabbix_server (Zabbix) 8.0.0"
   - command: { run: "zabbix_proxy -V", regex: '\(Zabbix\) (\d+\.\d+\.\d+)' }
   - command: { run: "zabbix_agent2 -V", regex: '\(Zabbix\) (\d+\.\d+\.\d+)' }
   - command: { run: "zabbix_agentd -V", regex: '\(Zabbix\) (\d+\.\d+\.\d+)' }
+  - docker: { image: zabbix/zabbix-server-pgsql, tag: '(\d+\.\d+\.\d+)' }
+  - docker: { image: zabbix/zabbix-server-mysql, tag: '(\d+\.\d+\.\d+)' }
+  - docker: { image: zabbix/zabbix-proxy-sqlite3, tag: '(\d+\.\d+\.\d+)' }
+  - docker: { image: zabbix/zabbix-proxy-mysql, tag: '(\d+\.\d+\.\d+)' }
+  - docker: { image: zabbix/zabbix-agent2, tag: '(\d+\.\d+\.\d+)' }
+  - docker: { image: zabbix/zabbix-agent, tag: '(\d+\.\d+\.\d+)' }
+  - docker: { image: zabbix/zabbix-web-nginx-pgsql, tag: '(\d+\.\d+\.\d+)' }
+  - docker: { image: zabbix/zabbix-web-nginx-mysql, tag: '(\d+\.\d+\.\d+)' }
+  - docker: { image: zabbix/zabbix-web-apache-pgsql, tag: '(\d+\.\d+\.\d+)' }
+  - docker: { image: zabbix/zabbix-java-gateway, tag: '(\d+\.\d+\.\d+)' }
+  - docker: { image: zabbix/zabbix-snmptraps, tag: '(\d+\.\d+\.\d+)' }
 maintainers: ["@DamirManyapov"]

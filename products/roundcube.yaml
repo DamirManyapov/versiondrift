@@ -16,4 +16,6 @@ sources:
     - { type: ghsa, repo: roundcube/roundcubemail }
     - { type: nvd, cpe: "cpe:2.3:a:roundcube:webmail" }
   eol: { type: endoflife, product: roundcube }
+detect:
+  - docker: { image: roundcube/roundcubemail, tag: '^(\d+\.\d+\.\d+)' }
 maintainers: ["@DamirManyapov"]

@@ -1042,7 +1042,14 @@
           "properties": {
             "image": {
               "type": "string",
-              "minLength": 1
+              "minLength": 1,
+              "description": "Image name without tag: \"postgres\", \"grafana/grafana\", \"ghcr.io/open-webui/open-webui\"."
+            },
+            "tag": {
+              "type": "string",
+              "minLength": 1,
+              "format": "regex",
+              "description": "Extracts the version from the image tag (\"2.29.3-pg18\" → 2.29.3); the first capture group wins. Default: the tag, a leading \"v\" stripped."
             }
           },
           "required": [

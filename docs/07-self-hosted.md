@@ -130,7 +130,7 @@ instance. A sync, at start and on `VD_FEED_SYNC`:
 1. fetches `index.json` (conditional on its ETag; unchanged → done) and `index.json.minisig`, and checks the
    signature against `VD_FEED_PUBKEY` — an unsigned or forged index is rejected;
 2. downloads only the product files whose sha256 differs from what the signed index lists, and checks each one;
-3. refreshes the unsigned display files (`catalog.json`, `health.json`, `versions.json`, the last 12 weekly digests);
+3. refreshes the unsigned display files (`catalog.json`, `health.json`, `images.json`, `versions.json`, the last 12 weekly digests);
 4. moves everything into place with atomic renames, `index.json` last, and removes products that left the catalog.
 
 Any failure keeps the previous mirror untouched and is logged and recorded in `feed/sync-state.json`

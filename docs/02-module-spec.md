@@ -85,7 +85,7 @@ maintainers: ["@github-handle"]  # who to ping when the module breaks
 | `releaseNotesUrl` | | per-release notes page with a `{version}` placeholder (`https://www.zabbix.com/rn/rn{version}`); used as the release link |
 | `advisoryRanges` | | `osv` (default): ranges read as OSV does, a union — `< 8.3.32` covers everything below. `per-branch`: a range without a lower bound covers its own line only (`< 8.3.32` → `8.3.0 … 8.3.32`), for vendors that list every affected supported line and leave out lines the bug is not in (PHP). Overlapping upper bounds (`< 2.42.1`, `< 2.41.4`) read as backports either way (docs/05) |
 | `classify` | | hints; without them the generic pipeline is used |
-| `detect` | | list, first match wins |
+| `detect` | | list, first match wins. `docker: { image, tag? }`: the image without tag or `docker.io/library/` (`postgres`, `grafana/grafana`, `ghcr.io/open-webui/open-webui`), each image in one module only; `tag` is a regex extracting the version from the image tag when the tag is not just the version (`'^(\d+\.\d+\.\d+)'` for `2.29.3-pg18`). The images are published as `v1/images.json` (docs/03) |
 | `maintainers` | | GitHub handles |
 
 ## Source types

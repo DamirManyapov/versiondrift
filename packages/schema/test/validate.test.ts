@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { validateModuleFile, validateModules, type ModuleFile } from '../src/index.ts';
+import { imageName, validateModuleFile, validateModules, type ModuleFile } from '../src/index.ts';
 
 const yaml = (lines: string[]) => lines.join('\n') + '\n';
 
@@ -99,5 +99,30 @@ describe('validateModules', () => {
       file('other', other.replace('name: Other', 'name: Other\naliases: [suite]')),
     ]);
     expect(results.flatMap((r) => r.issues)).toEqual([]);
+  });
+
+  it('gives each container image to one module', () => {
+    const detect = (image: string) => `detect:\n  - docker: { image: ${image} }\n`;
+    const [first, second] = validateModules([
+      file('demo', demo + detect('acme/demo')),
+      file('other', other + detect('acme/demo')),
+    ]);
+    expect(first?.issues).toEqual([]);
+    expect(second?.issues).toEqual([
+      expect.objectContaining({ code: 'imageClaimed', path: 'detect[0].docker.image', line: 10 }),
+    ]);
+  });
+});
+
+describe('detect: docker', () => {
+  it('names images without tag, registry or library/ prefix of Docker Hub', () => {
+    expect(imageName('docker.io/library/postgres:18')).toBe('postgres');
+    expect(imageName('timescale/timescaledb:2.29.3-pg18')).toBe('timescale/timescaledb');
+    expect(imageName('ghcr.io/open-webui/open-webui:main@sha256:abc')).toBe('ghcr.io/open-webui/open-webui');
+    expect(imageName('registry.local:5000/team/app')).toBe('registry.local:5000/team/app');
+    const tagged = demo + 'detect:\n  - docker: { image: "docker.io/acme/demo:1.2" }\n';
+    const issues = validateModuleFile(file('demo', tagged)).issues;
+    expect(issues.map((i) => i.code)).toEqual(['schema']);
+    expect(issues[0]?.message).toContain('write the image as "acme/demo"');
   });
 });

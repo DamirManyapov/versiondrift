@@ -25,4 +25,5 @@ sources:
   eol: { type: endoflife, product: mysql }
 detect:
   - sql: { engine: mysql, query: "SELECT VERSION()" }
+  - docker: { image: mysql, tag: '^(\d+\.\d+\.\d+)' }
 maintainers: ["@DamirManyapov"]

@@ -363,6 +363,28 @@ export type EolSource = z.output<typeof EolSource>;
 
 const extract = regex('Extracts the version; the first capture group wins.').optional();
 
+/**
+ * An image reference as modules and images.json name it: no tag or digest; Docker Hub without its registry and,
+ * for official images, without `library/` ("postgres", "grafana/grafana"); other registries in full
+ * ("ghcr.io/open-webui/open-webui"). `docker.io/library/postgres:18` → `postgres`.
+ */
+export function imageName(reference: string): string {
+  let name = reference.trim().toLowerCase().replace(/@.*$/, '');
+  if (name.lastIndexOf(':') > name.lastIndexOf('/')) name = name.slice(0, name.lastIndexOf(':'));
+  return name
+    .replace(/^(?:docker\.io|index\.docker\.io|registry-1\.docker\.io)\//, '')
+    .replace(/^library\//, '');
+}
+
+const image = nonEmpty
+  .refine((name) => imageName(name) === name, {
+    error: (issue) =>
+      `write the image as "${imageName(String(issue.input))}": no tag, no docker.io/ or library/ (docs/02 "detect")`,
+  })
+  .meta({
+    description: 'Image name without tag: "postgres", "grafana/grafana", "ghcr.io/open-webui/open-webui".',
+  });
+
 const DETECTORS = {
   http: z.strictObject({
     path: z.string().regex(/^\//, { error: 'must start with /' }),
@@ -372,7 +394,12 @@ const DETECTORS = {
     regex: extract,
     header: nonEmpty.optional(),
   }),
-  docker: z.strictObject({ image: nonEmpty }),
+  docker: z.strictObject({
+    image,
+    tag: regex(
+      'Extracts the version from the image tag ("2.29.3-pg18" → 2.29.3); the first capture group wins. Default: the tag, a leading "v" stripped.',
+    ).optional(),
+  }),
   command: z.strictObject({ run: nonEmpty, regex: extract }),
   file: z.strictObject({ path: nonEmpty, regex: extract }),
   snmp: z.strictObject({

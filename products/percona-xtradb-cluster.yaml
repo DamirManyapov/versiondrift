@@ -28,4 +28,5 @@ sources:
   # endoflife.date has no Percona XtraDB Cluster page (2026-09)
 detect:
   - sql: { engine: mysql, query: "SELECT VERSION()" }
+  - docker: { image: percona/percona-xtradb-cluster, tag: '^(\d+\.\d+\.\d+-\d+\.\d+)' }
 maintainers: ["@DamirManyapov"]

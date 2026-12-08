@@ -185,5 +185,25 @@ export function validateModules(files: ModuleFile[]): ModuleFileResult[] {
       });
     });
   }
+  // One image, one product: images.json maps each image to a single module.
+  const imageOwners = new Map<string, string>();
+  for (const { result, parsed } of checked) {
+    if (!result.module || !parsed || isTemplateFile(result.file)) continue;
+    result.module.detect?.forEach((rule, i) => {
+      if (!rule.docker) return;
+      const owner = imageOwners.get(rule.docker.image);
+      if (owner === undefined) {
+        imageOwners.set(rule.docker.image, result.file);
+        return;
+      }
+      result.issues.push({
+        level: 'error',
+        code: 'imageClaimed',
+        message: `image "${rule.docker.image}" is already detected by ${owner}`,
+        path: `detect[${i}].docker.image`,
+        ...locate(parsed, ['detect', i, 'docker', 'image']),
+      });
+    });
+  }
   return checked.map(({ result }) => result);
 }

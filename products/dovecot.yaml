@@ -14,4 +14,6 @@ sources:
   security:
     - { type: nvd, cpe: "cpe:2.3:a:dovecot:dovecot" }
   eol: { type: endoflife, product: dovecot }
+detect:
+  - docker: { image: dovecot/dovecot, tag: '^(\d+\.\d+\.\d+)' }
 maintainers: ["@DamirManyapov"]

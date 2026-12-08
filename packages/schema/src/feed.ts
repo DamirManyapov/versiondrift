@@ -23,8 +23,8 @@ export type ChangeItem = z.output<typeof ChangeItem>;
 
 // ── Product file: v1/products/<id>.json ─────────────────────────────────────────────────────────────────
 
-/** 1.1 added FeedProduct.moduleHash. */
-export const FEED_FORMAT_VERSION = '1.3';
+/** 1.1 added FeedProduct.moduleHash; 1.4 added v1/images.json. */
+export const FEED_FORMAT_VERSION = '1.4';
 
 const IsoDateTime = z
   .string()
@@ -175,6 +175,15 @@ export const Catalog = z.strictObject({
   ),
 });
 export type Catalog = z.output<typeof Catalog>;
+
+/** v1/images.json (since 1.4): container image → product, from the modules' `detect: docker` rules. */
+export const Images = z.strictObject({
+  formatVersion: FormatVersion,
+  generatedAt: IsoDateTime,
+  /** Keyed by imageName() (module.ts); `tag` extracts the version from an image tag when it is not the tag itself. */
+  images: z.record(z.string(), z.strictObject({ product: z.string(), tag: z.string().optional() })),
+});
+export type Images = z.output<typeof Images>;
 
 export const HealthEntry = z.strictObject({
   status: z.enum(['ok', 'failed']),

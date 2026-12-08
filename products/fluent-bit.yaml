@@ -15,4 +15,6 @@ sources:
   security:
     - { type: nvd, cpe: "cpe:2.3:a:treasuredata:fluent_bit" }
   eol: { type: endoflife, product: fluent-bit }
+detect:
+  - docker: { image: fluent/fluent-bit, tag: '^(\d+\.\d+\.\d+)' }
 maintainers: ["@DamirManyapov"]

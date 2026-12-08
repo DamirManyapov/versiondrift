@@ -19,4 +19,6 @@ sources:
   security:
     - { type: nvd, cpe: "cpe:2.3:a:mongodb:mongodb" }
   eol: { type: endoflife, product: mongodb }
+detect:
+  - docker: { image: mongo, tag: '^(\d+\.\d+\.\d+)' }
 maintainers: ["@DamirManyapov"]

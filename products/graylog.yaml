@@ -15,4 +15,6 @@ sources:
   security:
     - { type: ghsa, repo: Graylog2/graylog2-server }
   eol: { type: endoflife, product: graylog }
+detect:
+  - docker: { image: graylog/graylog, tag: '^(\d+\.\d+\.\d+)' }
 maintainers: ["@DamirManyapov"]

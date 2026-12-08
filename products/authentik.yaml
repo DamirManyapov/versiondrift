@@ -12,4 +12,6 @@ sources:
   security:
     - { type: ghsa, repo: goauthentik/authentik }
   eol: { type: endoflife, product: authentik }
+detect:
+  - docker: { image: ghcr.io/goauthentik/server }
 maintainers: ["@DamirManyapov"]

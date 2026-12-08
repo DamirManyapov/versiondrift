@@ -9,6 +9,7 @@ import {
   type FeedProduct,
   type Health,
   type HealthEntry,
+  type Images,
   type IndexEntry,
   type Module,
   type Versions,
@@ -85,6 +86,20 @@ export function buildCatalog(modules: Module[], generatedAt: string): Catalog {
         ...(m.aliases?.length && { aliases: m.aliases }),
       })),
   };
+}
+
+/** images.json: container image → product, from the modules' `detect: docker` rules (docs/03). */
+export function buildImages(modules: Module[], generatedAt: string): Images {
+  const entries: [string, Images['images'][string]][] = [];
+  for (const m of modules)
+    for (const rule of m.detect ?? [])
+      if (rule.docker)
+        entries.push([
+          rule.docker.image,
+          { product: m.id, ...(rule.docker.tag && { tag: rule.docker.tag }) },
+        ]);
+  entries.sort(([a], [b]) => a.localeCompare(b));
+  return { formatVersion: FEED_FORMAT_VERSION, generatedAt, images: Object.fromEntries(entries) };
 }
 
 const RECENT_VERSIONS = 20;

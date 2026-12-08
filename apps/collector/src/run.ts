@@ -20,6 +20,7 @@ import {
 import {
   buildCatalog,
   buildHealth,
+  buildImages,
   buildIndex,
   buildVersions,
   buildWeeks,
@@ -239,6 +240,15 @@ export async function runCollector(options: RunOptions): Promise<RunResult> {
     ),
   );
   files.set('v1/health.json', JSON.stringify(buildHealth(health, nowIso)));
+  files.set(
+    'v1/images.json',
+    JSON.stringify(
+      buildImages(
+        all.filter((m) => m.id in entries),
+        nowIso,
+      ),
+    ),
+  );
   if (fullRun) {
     for (const [week, digest] of buildWeeks(products, now))
       files.set(`v1/week/${week}.json`, JSON.stringify(digest));

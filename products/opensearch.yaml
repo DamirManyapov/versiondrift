@@ -18,4 +18,6 @@ sources:
   security:
     - { type: ghsa, repo: opensearch-project/OpenSearch }
   eol: { type: endoflife, product: opensearch }
+detect:
+  - docker: { image: opensearchproject/opensearch, tag: '^(\d+\.\d+\.\d+)' }
 maintainers: ["@DamirManyapov"]

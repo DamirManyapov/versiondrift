@@ -139,6 +139,7 @@ export async function syncFeed(options: SyncOptions): Promise<SyncResult> {
     const extras = [
       'catalog.json',
       'health.json',
+      'images.json',
       'versions.json',
       ...recentWeeks(now, options.weeks ?? 12).map((w) => `week/${w}.json`),
     ];

@@ -17,4 +17,6 @@ sources:
   security:
     - { type: ghsa, repo: ClickHouse/ClickHouse }
   eol: { type: endoflife, product: clickhouse }
+detect:
+  - docker: { image: clickhouse/clickhouse-server, tag: '^(\d+\.\d+\.\d+\.\d+)' }
 maintainers: ["@DamirManyapov"]

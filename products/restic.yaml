@@ -13,4 +13,6 @@ sources:
   releases: { type: github, repo: restic/restic }
   security:
     - { type: ghsa, repo: restic/restic }
+detect:
+  - docker: { image: restic/restic }
 maintainers: ["@DamirManyapov"]

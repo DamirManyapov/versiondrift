@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createFetcher, fixtureFetch, type FetchFn } from '@versiondrift/adapters';
-import { FeedIndex, FeedProduct, Health, Versions } from '@versiondrift/schema';
+import { FeedIndex, FeedProduct, Health, Images, Versions } from '@versiondrift/schema';
 import { describe, expect, it } from 'vitest';
 import { isoWeek, runCollector, type RunOptions } from '../src/index.ts';
 
@@ -39,6 +39,7 @@ sources:
   releases: { type: github, repo: grafana/grafana }
   security: [{ type: ghsa, repo: grafana/grafana }]
   eol: { type: endoflife, product: grafana }
+detect: [{ docker: { image: grafana/grafana } }]
 `,
   'poste-io': `id: poste-io
 name: poste.io
@@ -48,6 +49,7 @@ sources:
   releases: { type: html, url: https://poste.io/changelog, select: { item: h2 }, versionRegex: '(\\d+\\.\\d+\\.\\d+)', dateFormat: YYYYMMDD }
   releasesExtra: [{ type: dockerhub, repo: analogic/poste.io, tagRegex: '^\\d+\\.\\d+\\.\\d+$' }]
 classify: { keywords: { security: [roundcube] } }
+detect: [{ docker: { image: analogic/poste.io, tag: '^(\\d+\\.\\d+\\.\\d+)' } }]
 `,
   zabbix: `id: zabbix
 name: Zabbix
@@ -144,6 +146,12 @@ describe('runCollector', () => {
     expect(versions.products.grafana?.branches).toContain('12.4.11');
     expect(versions.products['poste-io']?.branches).toEqual([]);
     expect(versions.products.grafana?.notes).toBe(true);
+
+    const images = await readJson(path.join(env.out, 'v1/images.json'), Images);
+    expect(images.images).toEqual({
+      'analogic/poste.io': { product: 'poste-io', tag: '^(\\d+\\.\\d+\\.\\d+)' },
+      'grafana/grafana': { product: 'grafana' },
+    });
   });
 
   it('is stable across runs: nothing new, items and firstSeenAt unchanged', async () => {
