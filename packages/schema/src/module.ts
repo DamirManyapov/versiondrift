@@ -376,6 +376,18 @@ export function imageName(reference: string): string {
     .replace(/^library\//, '');
 }
 
+/** Where an image keeps its version besides the tag; only where it is the product's (many OCI labels name the base OS). */
+const imageValue = (description: string) =>
+  z
+    .strictObject({
+      name: nonEmpty,
+      regex: regex(
+        'Extracts the version from the value; the first capture group wins. Default: the value, a leading "v" stripped.',
+      ).optional(),
+    })
+    .optional()
+    .meta({ description });
+
 const image = nonEmpty
   .refine((name) => imageName(name) === name, {
     error: (issue) =>
@@ -399,6 +411,8 @@ const DETECTORS = {
     tag: regex(
       'Extracts the version from the image tag ("2.29.3-pg18" → 2.29.3); the first capture group wins. Default: the tag, a leading "v" stripped.',
     ).optional(),
+    label: imageValue('An image label holding the product version, for floating tags ("latest", "17").'),
+    env: imageValue('An environment variable of the image holding the product version ("PG_VERSION").'),
   }),
   command: z.strictObject({ run: nonEmpty, regex: extract }),
   file: z.strictObject({ path: nonEmpty, regex: extract }),

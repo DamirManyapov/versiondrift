@@ -125,12 +125,17 @@ Breaking changes to the format create `/v2/`; additive changes bump `formatVersi
 - `versions.json` (since 1.2, full runs only): `{ products: { <id>: { recent: [..20 versions], branches: [..], notes:
   bool } } }`. `branches` holds the newest stable release of each lifecycle branch; `notes` says whether the recent
   releases carry any items (the site links comparison pages only then).
-- `images.json` (since 1.4, every run): `{ images: { <image>: { product, tag? } } }`. Images are keyed without tag or
+- `images.json` (since 1.4, every run): `{ images: { <image>: { product, label?, env?, tag? } } }`. Images are keyed without tag or
   digest; Docker Hub images without `docker.io/`, official ones also without `library/` (`postgres`,
   `grafana/grafana`); other registries in full (`ghcr.io/open-webui/open-webui`) — `imageName()` in
   `packages/schema` does this to a reference such as `docker.io/library/postgres:18`. `tag` is a regex whose first
   capture group is the version in the image's tag (`^(\d+\.\d+\.\d+)` for `2.29.3-pg18`); without it the version is
-  the tag, a leading `v` stripped. Tags without a version (`latest`, `8.0-alpine-latest`) say nothing about it. Each
+  the tag, a leading `v` stripped. Tags without a version (`latest`, `17`, `main`) say nothing about it: then
+  `label` (an image label, `{ name, regex? }`) or `env` (an environment variable of the image, `{ name, regex? }`)
+  says where the image keeps its version — `org.opencontainers.image.version` for Traefik, `PG_VERSION` with
+  `^(\d+\.\d+)` for `postgres` (its value is a Debian package version, `18.7-1.pgdg13+1`). Read them first: they are
+  what the image contains. Only images whose label or variable names the product are listed; many images set the OCI
+  version label to their base OS (`24.04`). Each
   image belongs to one product (`pnpm modules:validate` checks this). Not in `catalog.json`: clients up to 0.1.x
   parse that file strictly and would reject a new field.
 - `releases[].sortKey`: opaque, from `sortKey()` in `packages/core`; comparing two keys as plain byte strings gives

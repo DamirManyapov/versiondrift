@@ -15,5 +15,5 @@ sources:
     - { type: ghsa, repo: valkey-io/valkey }
   eol: { type: endoflife, product: valkey }
 detect:
-  - docker: { image: valkey/valkey }
+  - docker: { image: valkey/valkey, env: { name: VALKEY_VERSION } }
 maintainers: ["@DamirManyapov"]

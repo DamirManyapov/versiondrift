@@ -24,7 +24,7 @@ sources:
     - { type: nvd, cpe: "cpe:2.3:a:openwebui:open_webui" }
 detect:
   - http: { path: /api/version, jsonPath: $.version, defaultPort: 8080 }
-  - docker: { image: ghcr.io/open-webui/open-webui, tag: '^v?(\d+\.\d+\.\d+)(?!.*[-.](?:alpha|beta|rc)[.\d]*(?:-|$))' }
-  - docker: { image: openwebui/open-webui, tag: '^v?(\d+\.\d+\.\d+)(?!.*[-.](?:alpha|beta|rc)[.\d]*(?:-|$))' }
+  - docker: { image: ghcr.io/open-webui/open-webui, label: { name: org.opencontainers.image.version, regex: '^v?(\d+\.\d+\.\d+)$' }, tag: '^v?(\d+\.\d+\.\d+)(?!.*[-.](?:alpha|beta|rc)[.\d]*(?:-|$))' }
+  - docker: { image: openwebui/open-webui, label: { name: org.opencontainers.image.version, regex: '^v?(\d+\.\d+\.\d+)$' }, tag: '^v?(\d+\.\d+\.\d+)(?!.*[-.](?:alpha|beta|rc)[.\d]*(?:-|$))' }
   - command: { run: "pip show open-webui", regex: 'Version: (\d+\.\d+\.\d+)' }
 maintainers: ["@DamirManyapov"]

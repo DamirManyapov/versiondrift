@@ -13,5 +13,5 @@ sources:
     - { type: ghsa, repo: goauthentik/authentik }
   eol: { type: endoflife, product: authentik }
 detect:
-  - docker: { image: ghcr.io/goauthentik/server, tag: '^v?(\d+\.\d+\.\d+)(?!.*[-.](?:alpha|beta|rc)[.\d]*(?:-|$))' }
+  - docker: { image: ghcr.io/goauthentik/server, label: { name: org.opencontainers.image.version }, tag: '^v?(\d+\.\d+\.\d+)(?!.*[-.](?:alpha|beta|rc)[.\d]*(?:-|$))' }
 maintainers: ["@DamirManyapov"]

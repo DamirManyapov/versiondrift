@@ -16,5 +16,5 @@ sources:
     - { type: ghsa, repo: caddyserver/caddy }
   eol: { type: endoflife, product: caddy }
 detect:
-  - docker: { image: caddy }
+  - docker: { image: caddy, label: { name: org.opencontainers.image.version } }
 maintainers: ["@DamirManyapov"]

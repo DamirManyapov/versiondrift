@@ -19,5 +19,5 @@ sources:
     - { type: ghsa, repo: traefik/traefik }
   eol: { type: endoflife, product: traefik }
 detect:
-  - docker: { image: traefik }
+  - docker: { image: traefik, label: { name: org.opencontainers.image.version } }
 maintainers: ["@DamirManyapov"]

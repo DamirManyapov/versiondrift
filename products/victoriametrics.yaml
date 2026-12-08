@@ -14,5 +14,5 @@ sources:
   security:
     - { type: ghsa, repo: VictoriaMetrics/VictoriaMetrics }
 detect:
-  - docker: { image: victoriametrics/victoria-metrics }
+  - docker: { image: victoriametrics/victoria-metrics, label: { name: org.opencontainers.image.version } }
 maintainers: ["@DamirManyapov"]

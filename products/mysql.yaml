@@ -25,5 +25,5 @@ sources:
   eol: { type: endoflife, product: mysql }
 detect:
   - sql: { engine: mysql, query: "SELECT VERSION()" }
-  - docker: { image: mysql, tag: '^v?(\d+\.\d+\.\d+)(?!.*[-.](?:alpha|beta|rc)[.\d]*(?:-|$))' }
+  - docker: { image: mysql, env: { name: MYSQL_VERSION, regex: '^(\d+\.\d+\.\d+)' }, tag: '^v?(\d+\.\d+\.\d+)(?!.*[-.](?:alpha|beta|rc)[.\d]*(?:-|$))' }
 maintainers: ["@DamirManyapov"]

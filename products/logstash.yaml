@@ -26,5 +26,6 @@ sources:
   eol: { type: endoflife, product: logstash }
 detect:
   - http: { path: /, jsonPath: $.version, defaultPort: 9600 }
-  - docker: { image: docker.elastic.co/logstash/logstash }
+  - docker: { image: docker.elastic.co/logstash/logstash, label: { name: org.opencontainers.image.version } }
+  - docker: { image: logstash, label: { name: org.opencontainers.image.version } }
 maintainers: ["@DamirManyapov"]

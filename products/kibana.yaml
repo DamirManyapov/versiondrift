@@ -26,5 +26,6 @@ sources:
   eol: { type: endoflife, product: kibana }
 detect:
   - http: { path: /api/status, jsonPath: $.version.number, defaultPort: 5601 }
-  - docker: { image: docker.elastic.co/kibana/kibana }
+  - docker: { image: docker.elastic.co/kibana/kibana, label: { name: org.opencontainers.image.version } }
+  - docker: { image: kibana, label: { name: org.opencontainers.image.version } }
 maintainers: ["@DamirManyapov"]

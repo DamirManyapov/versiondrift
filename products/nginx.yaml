@@ -18,6 +18,6 @@ sources:
   eol: { type: endoflife, product: nginx }
 detect:
   - http: { path: /, header: server, regex: 'nginx/(\S+)' }
-  - docker: { image: nginx }
+  - docker: { image: nginx, env: { name: NGINX_VERSION } }
   - command: { run: "nginx -v", regex: 'nginx/(\S+)' }
 maintainers: ["@DamirManyapov"]

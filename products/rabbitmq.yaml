@@ -20,5 +20,5 @@ sources:
   eol: { type: endoflife, product: rabbitmq }
 detect:
   - http: { path: /api/overview, jsonPath: $.rabbitmq_version, defaultPort: 15672 }
-  - docker: { image: rabbitmq }
+  - docker: { image: rabbitmq, env: { name: RABBITMQ_VERSION } }
 maintainers: ["@DamirManyapov"]

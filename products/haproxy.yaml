@@ -14,5 +14,5 @@ sources:
     - { type: nvd, cpe: "cpe:2.3:a:haproxy:haproxy" }
   eol: { type: endoflife, product: haproxy }
 detect:
-  - docker: { image: haproxy }
+  - docker: { image: haproxy, env: { name: HAPROXY_VERSION } }
 maintainers: ["@DamirManyapov"]

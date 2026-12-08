@@ -29,5 +29,5 @@ sources:
   eol: { type: endoflife, product: php }
 releaseNotesUrl: https://www.php.net/ChangeLog-8.php#{version}
 detect:
-  - docker: { image: php }
+  - docker: { image: php, env: { name: PHP_VERSION } }
 maintainers: ["@DamirManyapov"]

@@ -14,5 +14,5 @@ sources:
   security:
     - { type: ghsa, repo: outline/outline }
 detect:
-  - docker: { image: outlinewiki/outline }
+  - docker: { image: outlinewiki/outline, label: { name: org.opencontainers.image.version } }
 maintainers: ["@DamirManyapov"]

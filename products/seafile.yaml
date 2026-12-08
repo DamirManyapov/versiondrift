@@ -12,5 +12,5 @@ sources:
   security:
     - { type: nvd, cpe: "cpe:2.3:a:seafile:seafile_server" }
 detect:
-  - docker: { image: seafileltd/seafile-mc }
+  - docker: { image: seafileltd/seafile-mc, env: { name: SEAFILE_VERSION } }
 maintainers: ["@DamirManyapov"]

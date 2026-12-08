@@ -23,6 +23,6 @@ classify:
     fix: ["Fix:", "Bugfix #"]
     feature: ["Enh:", "Enhancement #"]
 detect:
-  - docker: { image: restic/rest-server, tag: '^v?(\d+\.\d+\.\d+)(?!.*[-.](?:alpha|beta|rc)[.\d]*(?:-|$))' }
+  - docker: { image: restic/rest-server, label: { name: org.opencontainers.image.version }, tag: '^v?(\d+\.\d+\.\d+)(?!.*[-.](?:alpha|beta|rc)[.\d]*(?:-|$))' }
   - command: { run: "rest-server --version", regex: 'rest-server (\d+\.\d+\.\d+)' }
 maintainers: ["@DamirManyapov"]

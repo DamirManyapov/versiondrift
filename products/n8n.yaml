@@ -26,5 +26,6 @@ classify:
     feature: ["Features"]
     fix: ["Bug Fixes"]
 detect:
-  - docker: { image: n8nio/n8n }
+  - docker: { image: n8nio/n8n, label: { name: org.opencontainers.image.version } }
+  - docker: { image: docker.n8n.io/n8nio/n8n, label: { name: org.opencontainers.image.version } }
 maintainers: ["@DamirManyapov"]

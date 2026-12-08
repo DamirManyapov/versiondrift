@@ -180,8 +180,19 @@ export type Catalog = z.output<typeof Catalog>;
 export const Images = z.strictObject({
   formatVersion: FormatVersion,
   generatedAt: IsoDateTime,
-  /** Keyed by imageName() (module.ts); `tag` extracts the version from an image tag when it is not the tag itself. */
-  images: z.record(z.string(), z.strictObject({ product: z.string(), tag: z.string().optional() })),
+  /**
+   * Keyed by imageName() (module.ts). Where the version is: `label` and `env` (a name and an optional regex) inside the
+   * image, `tag` a regex for the tag when it is not the version itself; docs/03.
+   */
+  images: z.record(
+    z.string(),
+    z.strictObject({
+      product: z.string(),
+      tag: z.string().optional(),
+      label: z.strictObject({ name: z.string(), regex: z.string().optional() }).optional(),
+      env: z.strictObject({ name: z.string(), regex: z.string().optional() }).optional(),
+    }),
+  ),
 });
 export type Images = z.output<typeof Images>;
 

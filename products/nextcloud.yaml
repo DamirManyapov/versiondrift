@@ -23,5 +23,5 @@ sources:
     - { type: nvd, cpe: "cpe:2.3:a:nextcloud:nextcloud_server" }
   eol: { type: endoflife, product: nextcloud }
 detect:
-  - docker: { image: nextcloud }
+  - docker: { image: nextcloud, env: { name: NEXTCLOUD_VERSION } }
 maintainers: ["@DamirManyapov"]

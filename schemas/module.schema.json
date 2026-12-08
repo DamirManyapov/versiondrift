@@ -1050,6 +1050,46 @@
               "minLength": 1,
               "format": "regex",
               "description": "Extracts the version from the image tag (\"2.29.3-pg18\" → 2.29.3); the first capture group wins. Default: the tag, a leading \"v\" stripped."
+            },
+            "label": {
+              "description": "An image label holding the product version, for floating tags (\"latest\", \"17\").",
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "regex": {
+                  "type": "string",
+                  "minLength": 1,
+                  "format": "regex",
+                  "description": "Extracts the version from the value; the first capture group wins. Default: the value, a leading \"v\" stripped."
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "additionalProperties": false
+            },
+            "env": {
+              "description": "An environment variable of the image holding the product version (\"PG_VERSION\").",
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "regex": {
+                  "type": "string",
+                  "minLength": 1,
+                  "format": "regex",
+                  "description": "Extracts the version from the value; the first capture group wins. Default: the value, a leading \"v\" stripped."
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "additionalProperties": false
             }
           },
           "required": [

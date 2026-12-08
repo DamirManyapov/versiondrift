@@ -16,5 +16,5 @@ sources:
     - { type: ghsa, repo: keycloak/keycloak }
   eol: { type: endoflife, product: keycloak }
 detect:
-  - docker: { image: keycloak/keycloak }
+  - docker: { image: keycloak/keycloak, label: { name: org.opencontainers.image.version } }
 maintainers: ["@DamirManyapov"]

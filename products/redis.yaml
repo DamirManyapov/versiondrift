@@ -16,5 +16,5 @@ sources:
     - { type: ghsa, repo: redis/redis }
   eol: { type: endoflife, product: redis }
 detect:
-  - docker: { image: redis }
+  - docker: { image: redis, env: { name: REDIS_VERSION } }
 maintainers: ["@DamirManyapov"]

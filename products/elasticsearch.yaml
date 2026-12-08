@@ -26,5 +26,6 @@ sources:
   eol: { type: endoflife, product: elasticsearch }
 detect:
   - http: { path: /, jsonPath: $.version.number, defaultPort: 9200 }
-  - docker: { image: docker.elastic.co/elasticsearch/elasticsearch }
+  - docker: { image: docker.elastic.co/elasticsearch/elasticsearch, label: { name: org.opencontainers.image.version } }
+  - docker: { image: elasticsearch, label: { name: org.opencontainers.image.version } }
 maintainers: ["@DamirManyapov"]

@@ -96,7 +96,12 @@ export function buildImages(modules: Module[], generatedAt: string): Images {
       if (rule.docker)
         entries.push([
           rule.docker.image,
-          { product: m.id, ...(rule.docker.tag && { tag: rule.docker.tag }) },
+          {
+            product: m.id,
+            ...(rule.docker.label && { label: rule.docker.label }),
+            ...(rule.docker.env && { env: rule.docker.env }),
+            ...(rule.docker.tag && { tag: rule.docker.tag }),
+          },
         ]);
   entries.sort(([a], [b]) => a.localeCompare(b));
   return { formatVersion: FEED_FORMAT_VERSION, generatedAt, images: Object.fromEntries(entries) };

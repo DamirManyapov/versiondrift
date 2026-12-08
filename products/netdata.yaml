@@ -15,5 +15,5 @@ sources:
   security:
     - { type: ghsa, repo: netdata/netdata }
 detect:
-  - docker: { image: netdata/netdata }
+  - docker: { image: netdata/netdata, label: { name: org.opencontainers.image.version, regex: '^v?(\d+\.\d+\.\d+)$' } }
 maintainers: ["@DamirManyapov"]

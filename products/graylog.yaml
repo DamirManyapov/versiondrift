@@ -16,5 +16,5 @@ sources:
     - { type: ghsa, repo: Graylog2/graylog2-server }
   eol: { type: endoflife, product: graylog }
 detect:
-  - docker: { image: graylog/graylog, tag: '^v?(\d+\.\d+\.\d+)(?!.*[-.](?:alpha|beta|rc)[.\d]*(?:-|$))' }
+  - docker: { image: graylog/graylog, label: { name: org.label-schema.version }, tag: '^v?(\d+\.\d+\.\d+)(?!.*[-.](?:alpha|beta|rc)[.\d]*(?:-|$))' }
 maintainers: ["@DamirManyapov"]

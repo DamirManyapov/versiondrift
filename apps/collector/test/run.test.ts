@@ -39,7 +39,7 @@ sources:
   releases: { type: github, repo: grafana/grafana }
   security: [{ type: ghsa, repo: grafana/grafana }]
   eol: { type: endoflife, product: grafana }
-detect: [{ docker: { image: grafana/grafana } }]
+detect: [{ docker: { image: grafana/grafana, label: { name: org.opencontainers.image.version } } }]
 `,
   'poste-io': `id: poste-io
 name: poste.io
@@ -150,7 +150,7 @@ describe('runCollector', () => {
     const images = await readJson(path.join(env.out, 'v1/images.json'), Images);
     expect(images.images).toEqual({
       'analogic/poste.io': { product: 'poste-io', tag: '^(\\d+\\.\\d+\\.\\d+)' },
-      'grafana/grafana': { product: 'grafana' },
+      'grafana/grafana': { product: 'grafana', label: { name: 'org.opencontainers.image.version' } },
     });
   });
 

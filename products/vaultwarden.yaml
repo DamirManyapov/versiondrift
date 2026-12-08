@@ -15,5 +15,5 @@ sources:
   security:
     - { type: ghsa, repo: dani-garcia/vaultwarden }
 detect:
-  - docker: { image: vaultwarden/server }
+  - docker: { image: vaultwarden/server, label: { name: org.opencontainers.image.version } }
 maintainers: ["@DamirManyapov"]

@@ -17,5 +17,5 @@ sources:
     - { type: ghsa, repo: moby/moby }
   eol: { type: endoflife, product: docker-engine }
 detect:
-  - docker: { image: docker }
+  - docker: { image: docker, env: { name: DOCKER_VERSION } }
 maintainers: ["@DamirManyapov"]

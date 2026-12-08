@@ -23,6 +23,6 @@ sources:
     - { type: ghsa, ecosystem: npm, package: "@elastic/mcp-server-elasticsearch" }
 detect:
   - docker: { image: docker.elastic.co/mcp/elasticsearch, tag: '^v?(\d+\.\d+\.\d+)(?!.*[-.](?:alpha|beta|rc)[.\d]*(?:-|$))' }   # 0.4.6, 0.4.4-8000-arm64
-  - docker: { image: mcp/elasticsearch }
+  - docker: { image: mcp/elasticsearch, tag: '^v?(\d+\.\d+\.\d+)(?!.*[-.](?:alpha|beta|rc)[.\d]*(?:-|$))' }
   - command: { run: "elasticsearch-core-mcp-server --version", regex: '(\d+\.\d+\.\d+)' }
 maintainers: ["@DamirManyapov"]

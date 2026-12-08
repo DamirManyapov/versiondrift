@@ -33,5 +33,5 @@ sources:
   eol: { type: endoflife, product: postgresql }
 detect:
   - sql: { engine: postgresql, query: "SHOW server_version", regex: '^(\d+\.\d+)' }
-  - docker: { image: postgres }
+  - docker: { image: postgres, env: { name: PG_VERSION, regex: '^(\d+\.\d+)' }, tag: '^(\d+\.\d+)(?:-|$)' }
 maintainers: ["@DamirManyapov"]

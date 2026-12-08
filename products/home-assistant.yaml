@@ -15,5 +15,5 @@ sources:
   security:
     - { type: ghsa, repo: home-assistant/core }
 detect:
-  - docker: { image: homeassistant/home-assistant }
+  - docker: { image: homeassistant/home-assistant, label: { name: io.hass.version } }
 maintainers: ["@DamirManyapov"]
