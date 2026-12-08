@@ -1,0 +1,18 @@
+# Asterisk release branches, maintained by hand (no endoflife.date product): the "Asterisk Versions" table at
+# https://docs.asterisk.org/About-the-Project/Asterisk-Versions/ (checked 2026-12-08). A branch gets full support,
+# then security fixes only, then EOL; the table fixes all three dates when the branch is created. A new branch is
+# created every October: add its line here and its track in products/asterisk.yaml.
+# Security fix only from: 20 → 2026-10-19, 22 → 2028-10-16, 23 → 2026-10-15, 24 → 2030-10-15.
+# (The table's "21: due to a mistake in scheduling this was supported for 2 years for bug fixes"; it ended 2026-10-18.)
+- { name: "24", releaseDate: "2026-11-05", eolDate: "2031-10-15", lts: true }
+- { name: "23", releaseDate: "2025-10-15", eolDate: "2027-10-15" }
+- { name: "22", releaseDate: "2024-10-16", eolDate: "2029-10-16", lts: true }
+- { name: "21", releaseDate: "2023-10-18", eolDate: "2026-10-18" }
+- { name: "20", releaseDate: "2022-10-19", eolDate: "2027-10-19", lts: true }
+- { name: "19", releaseDate: "2021-11-02", eolDate: "2023-11-02" }
+- { name: "18", releaseDate: "2020-10-20", eolDate: "2025-10-20", lts: true }
+- { name: "17", releaseDate: "2019-10-28", eolDate: "2021-10-28" }
+- { name: "16", releaseDate: "2018-10-09", eolDate: "2023-10-09", lts: true }
+- { name: "15", releaseDate: "2017-10-03", eolDate: "2019-10-03" }
+- { name: "14", releaseDate: "2016-09-26", eolDate: "2018-09-26" }
+- { name: "13", releaseDate: "2014-10-24", eolDate: "2021-10-24", lts: true }

@@ -1,0 +1,48 @@
+# yaml-language-server: $schema=../schemas/module.schema.json
+# Added 2026-12-08; checked against the live sources.
+# The FreePBX version is the version of its framework module (what the dashboard and `fwconsole -V` show,
+# 17.0.33.4). The other modules (core, backup, endpoint, ucp, …) are versioned and updated on their own.
+# Releases: the module repository that Module Admin reads, mirror.freepbx.org/all-<major>.0.xml: its first section
+# lists the stable modules, then <edge> and <previous>. One pointer per supported major names the stable framework
+# (and one its previous stable), so history grows by one release whenever Sangoma promotes a new one. The
+# FreePBX/framework git tags (release/17.0.35) run ahead of stable: they include edge and not-yet-published builds
+# and the 18.0 alpha, so they only date and link the versions the mirror names (releasesExtra fills in, never adds).
+# No notes: the framework's changelog is one undated list inside the XML.
+# No security source: FreePBX's advisories (GitHub FreePBX/security-reporting, and NVD's cpe:2.3:a:sangoma:freepbx,
+# which copies them) give the version range of the affected *module* ("endpoint < 16.0.89", "backup < 17.0.13"),
+# not of FreePBX: compared with the framework version they would flag every FreePBX 16 as critical. Only the
+# framework's own advisories would fit, and the sources can't be filtered to one module (a repository ghsa source
+# takes no package).
+id: freepbx
+name: FreePBX
+vendor: Sangoma
+category: messaging
+homepage: https://www.freepbx.org
+description: Web GUI and module framework for the Asterisk PBX (version = framework module).
+versionScheme: loose             # 17.0.33.4: three or four numbers
+tracks:
+  - { id: "17", match: '^17\.' }
+  - { id: "16", match: '^16\.' }
+sources:
+  releases:
+    - type: pointer
+      url: https://mirror.freepbx.org/all-17.0.xml
+      versionRegex: '^<xml>\s*<module>(?:(?!<edge>)[\s\S])*?<rawname>framework</rawname>(?:(?!</framework>)[\s\S])*?<version>(17\.\d+\.\d+(?:\.\d+)?)</version>'
+    - type: pointer
+      url: https://mirror.freepbx.org/all-17.0.xml
+      versionRegex: '<previous>(?:(?!</previous>)[\s\S])*?<rawname>framework</rawname>(?:(?!</framework>)[\s\S])*?<version>(17\.\d+\.\d+(?:\.\d+)?)</version>'
+    - type: pointer
+      url: https://mirror.freepbx.org/all-16.0.xml
+      versionRegex: '^<xml>\s*<module>(?:(?!<edge>)[\s\S])*?<rawname>framework</rawname>(?:(?!</framework>)[\s\S])*?<version>(16\.\d+\.\d+(?:\.\d+)?)</version>'
+    - type: pointer
+      url: https://mirror.freepbx.org/all-16.0.xml
+      versionRegex: '<previous>(?:(?!</previous>)[\s\S])*?<rawname>framework</rawname>(?:(?!</framework>)[\s\S])*?<version>(16\.\d+\.\d+(?:\.\d+)?)</version>'
+  releasesExtra:
+    - type: github               # dates and links only
+      repo: FreePBX/framework
+      useTags: true
+      versionRegex: '^release/(\d+\.\d+\.\d+(?:\.\d+)?)$'
+  eol: { type: manual, file: products/lifecycle/freepbx.yaml }
+detect:
+  - command: { run: "fwconsole -V", regex: '(\d+\.\d+\.\d+(?:\.\d+)?)\s*$' }
+maintainers: ["@DamirManyapov"]

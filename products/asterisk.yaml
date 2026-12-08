@@ -1,0 +1,48 @@
+# yaml-language-server: $schema=../schemas/module.schema.json
+# Added 2026-12-08; checked against the live sources.
+# Releases: GitHub releases of asterisk/asterisk. Release candidates (24.0.0-rc4) and Certified Asterisk
+# (certified-22.8-cert6, a separate line sold with support, versioned 22.8-certN) are left out by versionRegex.
+# Tracks are the supported major branches (docs.asterisk.org "Asterisk Versions"): LTS 20, 22, 24 and standard 23;
+# 21 reached EOL on 2026-10-18 and follows "latest". A new branch is created every October: add its track here and
+# its line in products/lifecycle/asterisk.yaml (endoflife.date has no Asterisk product).
+# Notes: the release body is an announcement (and its "Security Advisories Resolved: 0" would read as a security
+# item), so the notes come from each release's ChangeLog page: the advisories it resolves and the commit list. The
+# HTML ChangeLog exists from 2025 on (20.13.0, 21.8.0, 22.3.0); older releases have no notes.
+# Security: NVD only. Asterisk's GitHub repository advisories (ghsa) are newer — NVD still has the 2026-06-25 batch
+# (CVE-2026-57184…57203) "awaiting analysis" — but every one lists each affected branch as an upper bound alone
+# ("<= 20.20.0", "<= 22.10.0", "<= 23.4.0"), which the collector reads as a union: the latest 22.x and 20.x
+# releases would show as affected by every advisory that names 23.x. NVD writes a lower bound per branch
+# (">= 22.0.0, < 22.4.1"). Using ghsa needs a code change: such bounds read per major branch ("<= 22.10.0" →
+# 22.0.0 … 22.10.0); advisoryRanges: per-branch only handles "<" bounds and cuts the line at major.minor.
+# NVD files Asterisk under sangoma (2024 on) and digium (before).
+id: asterisk
+name: Asterisk
+vendor: Sangoma
+category: messaging
+homepage: https://www.asterisk.org
+logo: simpleicons:asterisk
+description: Open-source PBX and telephony engine (SIP/PJSIP, IAX2, ARI).
+versionScheme: semver
+tracks:
+  - { id: "24", match: '^24\.' }
+  - { id: "23", match: '^23\.' }
+  - { id: "22", match: '^22\.' }
+  - { id: "20", match: '^20\.' }
+sources:
+  releases:
+    type: github
+    repo: asterisk/asterisk
+    versionRegex: '^(\d+\.\d+\.\d+)$'
+    notesFrom: none
+  releasesExtra:
+    - type: notes
+      url: https://downloads.asterisk.org/pub/telephony/asterisk/releases/ChangeLog-{version}.html
+      select: 'h3:contains("Summary:") + ul > li:has(a[href*="/security/advisories/"]), h3:contains("Commit List:") + ul'
+  security:
+    - { type: nvd, cpe: "cpe:2.3:a:sangoma:asterisk" }
+    - { type: nvd, cpe: "cpe:2.3:a:digium:asterisk" }
+  eol: { type: manual, file: products/lifecycle/asterisk.yaml }
+detect:
+  - command: { run: "asterisk -V", regex: 'Asterisk (\d+\.\d+\.\d+)' }
+  - command: { run: "asterisk -rx 'core show version'", regex: 'Asterisk (\d+\.\d+\.\d+)' }
+maintainers: ["@DamirManyapov"]

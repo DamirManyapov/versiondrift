@@ -1,0 +1,38 @@
+# yaml-language-server: $schema=../schemas/module.schema.json
+# Added 2026-12-08; checked against the live sources.
+# Portable OpenSSH (what Linux distributions ship). openssh/openssh-portable has no GitHub releases, and its tags
+# (V_10_6_P2) can't be turned into "10.6p2" by a single capture group, so releases come from the release notes page:
+# one <h3> per release, "OpenSSH 10.6/10.6p1 (2026-10-06)" or "OpenSSH 10.6p2 (2026-11-05)", notes in the <pre> after
+# it. 10.0p1 has no heading of its own (the page names 10.0p2 for the 10.0 release).
+# Versions: an OpenBSD release X.Y ships as portable X.Yp1, and NVD treats the two as one release (its bounds name
+# the OpenBSD release, "< 10.6", "<= 9.8", and its exact CPEs carry the portable suffix in the update field, which the
+# nvd adapter drops: cpe:…:openssh:9.9:p1 reads as "9.9"). So "p1" counts as the release itself and a later portable
+# release (p2) as a patch on it: 9.9 = 9.9p1 < 9.9p2 < 10.0p1. "Fixed in 10.6" then leaves 10.6p1 unaffected, and
+# "9.9 only" (the 9.9p2 security release) still covers 9.9p1. (NVD's "8.6 to 9.8 inclusive" for CVE-2024-6387, fixed
+# in 9.8p1, does mark 9.8p1: that is NVD's range.)
+# www.openssh.org (OpenBSD httpd) refuses the TLS 1.3 handshake of Node builds with OpenSSL 4 (Node 26): collect with
+# the Node of .nvmrc (22), as CI does.
+# Debian, Ubuntu and RHEL ship the distro package (Debian: 1:9.2p1-2+deb12u3) with security fixes backported without
+# changing the upstream number, so upstream ranges overstate the exposure of a distro OpenSSH: judge it by the
+# distribution's security updates.
+id: openssh
+name: OpenSSH
+aliases: [openssh-portable, sshd]
+vendor: OpenBSD
+category: network
+homepage: https://www.openssh.org
+description: SSH client and server (portable OpenSSH).
+versionScheme: regex
+versionRegex: '^(\d+)\.(\d+)(?:\.(\d+))?(?:p1|p(\d+))?$'   # 10.6p1 = 10.6 → 10.6.0.0, 10.6p2 → 10.6.0.2
+sources:
+  releases:
+    type: html
+    url: https://www.openssh.org/releasenotes.html
+    select: { item: h3 }
+    versionRegex: '(\d+\.\d+(?:\.\d+)?p\d+)'   # the portable version; the date "(2026-10-06)" is in the heading
+  security:
+    - { type: nvd, cpe: "cpe:2.3:a:openbsd:openssh" }
+detect:
+  - command: { run: "ssh -V 2>&1", regex: 'OpenSSH_(\d+\.\d+(?:\.\d+)?(?:p\d+)?)' }   # prints to stderr
+  - command: { run: "sshd -V 2>&1", regex: 'OpenSSH_(\d+\.\d+(?:\.\d+)?(?:p\d+)?)' }
+maintainers: ["@DamirManyapov"]

@@ -138,8 +138,8 @@ too ("Released 05. August 2026"). Sibling combinators like `h2 ~ *` don't work (
 matches nothing is a collection failure, not "no releases".
 
 **`manual` files:** `products/<id>.releases.yaml` is a YAML list of `{ version: "1.2", date?, url?, notes? }`
-(quote versions: YAML reads `1.10` as `1.1`); a manual `eol` file lists `{ name, releaseDate?, eolDate?, eol?, lts?,
-codename? }`.
+(quote versions: YAML reads `1.10` as `1.1`); a manual `eol` file, `products/lifecycle/<id>.yaml` (a subfolder: every
+other `products/*.yaml` is read as a module), lists `{ name, releaseDate?, eolDate?, eol?, lts?, codename? }`.
 
 ## Validation rules (CI)
 
