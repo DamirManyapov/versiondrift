@@ -97,6 +97,33 @@ describe('notes from a page that lags behind the releases', () => {
     if (!second.ok) throw new Error(second.error);
     expect(second.product.releases[0]?.items.map((i) => i.text)).toEqual(['Added dark mode']);
   });
+
+  it('recomputes published releases only in a rebuild, which keeps when they were first seen', async () => {
+    const first = await collectProduct(
+      lagging,
+      undefined,
+      context('<h2>1.1.0</h2><ul><li>Added dark mode</li></ul><h2>1.0.0</h2><ul><li>Fixed a crash</li></ul>'),
+    );
+    if (!first.ok) throw new Error(first.error);
+    // The page (or its parser) now gives 1.0.0 more notes than were published.
+    const fuller =
+      '<h2>1.1.0</h2><ul><li>Added dark mode</li></ul><h2>1.0.0</h2><ul><li>Fixed a crash</li><li>Fixed a leak</li></ul>';
+    const later = { ...context(fuller), now: new Date('2026-10-01T00:00:00Z') };
+    const plain = await collectProduct(lagging, first.product, later);
+    if (!plain.ok) throw new Error(plain.error);
+    expect(plain.product.releases[1]?.items.map((i) => i.text)).toEqual(['Fixed a crash']);
+
+    const rebuilt = await collectProduct(lagging, first.product, { ...later, rebuild: true });
+    if (!rebuilt.ok) throw new Error(rebuilt.error);
+    expect(rebuilt.product.releases[1]?.items.map((i) => i.text)).toEqual(['Fixed a crash', 'Fixed a leak']);
+    expect(rebuilt.product.releases.map((r) => r.firstSeenAt)).toEqual(
+      first.product.releases.map((r) => r.firstSeenAt),
+    );
+    expect(rebuilt.newReleases).toEqual([]);
+    expect(rebuilt.warnings).toContain(
+      'rebuilt: every release refetched and recomputed, first-seen times kept',
+    );
+  });
 });
 
 describe('update channels', () => {

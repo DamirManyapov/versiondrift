@@ -39,6 +39,8 @@ export interface RunOptions {
   out: string;
   /** URL or directory of the previous feed; null to start from scratch. */
   previous: string | null;
+  /** Module ids to refetch and recompute in full, keeping when each release was first seen (CollectContext). */
+  rebuild?: string[];
   cacheDir?: string;
   recordFixtures?: string;
   dryRun?: boolean;
@@ -133,6 +135,9 @@ export async function runCollector(options: RunOptions): Promise<RunResult> {
   const unknown = (options.only ?? []).filter((id) => !all.some((m) => m.id === id));
   if (unknown.length) throw new Error(`unknown module id(s): ${unknown.join(', ')}`);
   const selected = options.only?.length ? all.filter((m) => options.only!.includes(m.id)) : all;
+  const skipped = (options.rebuild ?? []).filter((id) => !selected.some((m) => m.id === id));
+  if (skipped.length)
+    throw new Error(`--rebuild names module(s) this run does not collect: ${skipped.join(', ')}`);
   const fullRun = selected.length === all.length;
 
   const previous: PreviousFeed =
@@ -174,6 +179,7 @@ export async function runCollector(options: RunOptions): Promise<RunResult> {
       now,
       kev,
       readRepoFile: (p) => readFile(path.join(repoRoot, p), 'utf8'),
+      ...(options.rebuild?.includes(module.id) && { rebuild: true }),
     });
     const product = result.product;
     log.info(

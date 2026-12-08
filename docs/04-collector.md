@@ -36,6 +36,11 @@ Failure policy: a module whose collection fails keeps its previous data with `st
   or `CLASSIFIER_VERSION` changed (`moduleHash`), and only for releases the source still offers; `sortKey` and
   `track` are always recomputed, so editing a module applies immediately. New releases get `firstSeenAt` = run time.
   Bump `CLASSIFIER_VERSION` in `packages/classify` when rule changes should reach published items.
+- Rebuild (`--rebuild <ids>`, the `rebuild` input of `collect.yml`): the named modules fetch every release back to the
+  retention window, as a first run would, and every release is recomputed from what the sources say now (items,
+  date, link); only `firstSeenAt` is kept, so nothing counts as new and no alert fires. For a source or parser fix
+  that should reach releases published long ago, which a module change alone does not refetch. Per-version `notes`
+  sources still fetch at most `perRun` files; the other releases keep their items until later runs.
 - First runs fetch back to the retention window (3 years); later runs stop at the first page with a known version.
 - A module whose release source fails, or that yields no usable release, keeps its previous product file with
   `stale: true` and `lastSuccessAt`; a module without previous data is left out. Lifecycle/extra source failures are
@@ -180,7 +185,7 @@ reaches NVD/OSV within days.
 
 ## Workflows
 
-- `collect.yml`: cron `0 2 * * *` + `workflow_dispatch` (inputs: `only` ids, `force`). Timeout 30 min. Concurrency group
+- `collect.yml`: cron `0 2 * * *` + `workflow_dispatch` (inputs: `only` ids, `rebuild` ids, `force`). Timeout 30 min. Concurrency group
   `collect`. Steps: `pnpm collector state-pull` (HTTP cache from the private bucket) → `pnpm collect` →
   `pnpm collector publish` (sign + upload via the R2 REST API: products first, unchanged ones skipped, then
   signature and index, then the offline package `versiondrift-feed.tar.gz` packed from the same files, a partial

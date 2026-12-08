@@ -84,6 +84,7 @@ pnpm modules:validate              # validate every products/*.yaml against the 
 GITHUB_TOKEN=$(gh auth token) pnpm collect --only grafana,debian --out ./.feed   # local run, no publish
 pnpm collect --dry-run             # fetch + build, print the report, write nothing
 pnpm collect --no-previous         # start from scratch instead of the published feed (FEED_URL overrides it)
+pnpm collect --only zabbix --rebuild zabbix   # refetch + recompute every release, first-seen times kept
 pnpm collect --only poste-io --record-fixtures packages/adapters/test/fixtures   # save raw responses
 pnpm collector publish|state-pull|state-push|issues|keygen   # CI steps of collect.yml (need CLOUDFLARE_* etc.)
 pnpm collector bundle --dir .feed  # a signed feed directory → versiondrift-feed.tar.gz (the offline package)

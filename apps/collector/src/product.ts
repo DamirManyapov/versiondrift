@@ -38,6 +38,11 @@ export interface CollectContext {
   retentionYears?: number;
   /** CVE ids in CISA's Known Exploited Vulnerabilities catalog. */
   kev?: ReadonlySet<string>;
+  /**
+   * Refetch every release back to the retention window and recompute all of them, as a first run would, keeping only
+   * when each was first seen: for a source or parser fix that should reach releases published long ago.
+   */
+  rebuild?: boolean;
 }
 
 export type ProductResult =
@@ -190,7 +195,9 @@ export async function collectProduct(
 ): Promise<ProductResult> {
   const warnings: string[] = [];
   const now = isoSeconds(ctx.now);
-  const knownVersions = new Set((previous?.releases ?? []).flatMap((r) => [r.version, `v${r.version}`]));
+  const knownVersions = new Set(
+    ctx.rebuild ? [] : (previous?.releases ?? []).flatMap((r) => [r.version, `v${r.version}`]),
+  );
   const since = new Date(ctx.now);
   since.setUTCFullYear(since.getUTCFullYear() - (ctx.retentionYears ?? 3));
   const adapterCtx: AdapterContext = {
@@ -306,7 +313,7 @@ export async function collectProduct(
     .update(CLASSIFIER_VERSION)
     .digest('hex')
     .slice(0, 16);
-  const reclassify = previous !== undefined && previous.moduleHash !== moduleHash;
+  const reclassify = previous !== undefined && (ctx.rebuild === true || previous.moduleHash !== moduleHash);
   const merged = new Map<string, Release>();
   for (const release of previous?.releases ?? []) {
     const refreshed = refresh(tracked, release);
@@ -353,6 +360,10 @@ export async function collectProduct(
   const newReleases: string[] = [];
   for (const [key, c] of candidates) {
     const known = merged.get(key);
+    if (known && ctx.rebuild && !pending.has(key)) {
+      merged.set(key, { ...toRelease(tracked, c, now).release, firstSeenAt: known.firstSeenAt });
+      continue;
+    }
     if (known) {
       // Published items stay as they are unless the module or the classifier changed.
       const next: Release = {
@@ -427,6 +438,7 @@ export async function collectProduct(
       warnings,
     };
   }
-  if (reclassify) warnings.push('module or classifier changed: items of current releases recomputed');
+  if (ctx.rebuild) warnings.push('rebuilt: every release refetched and recomputed, first-seen times kept');
+  else if (reclassify) warnings.push('module or classifier changed: items of current releases recomputed');
   return { ok: true, product, newReleases, warnings };
 }

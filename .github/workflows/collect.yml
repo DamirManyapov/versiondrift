@@ -11,6 +11,10 @@ on:
         description: Comma-separated module ids (empty = all)
         required: false
         default: ''
+      rebuild:
+        description: Comma-separated module ids to refetch and recompute in full (after a source or parser fix)
+        required: false
+        default: ''
       force:
         description: Publish even if the guard finds the feed suspicious
         type: boolean
@@ -47,10 +51,12 @@ jobs:
         env:
           NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
           ONLY: ${{ inputs.only }}
+          REBUILD: ${{ inputs.rebuild }}
           FORCE: ${{ inputs.force }}
         run: |
           args=()
           if [ -n "$ONLY" ]; then args+=(--only "$ONLY"); fi
+          if [ -n "$REBUILD" ]; then args+=(--rebuild "$REBUILD"); fi
           if [ "$FORCE" = "true" ]; then args+=(--force); fi
           pnpm collect --out .feed "${args[@]}"
 

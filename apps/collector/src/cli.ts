@@ -41,6 +41,15 @@ program
   .option('--products <dir>', 'module directory', 'products')
   .option('--previous <url|dir>', 'previous feed (URL or directory containing v1/)', DEFAULT_FEED)
   .option('--no-previous', 'start from scratch')
+  .option(
+    '--rebuild <ids>',
+    'refetch and recompute every release of these modules, keeping first-seen times (after a source fix)',
+    (v) =>
+      v
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean),
+  )
   .option('--cache-dir <dir>', 'HTTP cache for conditional requests', '.cache/http')
   .option('--record-fixtures <dir>', 'save every HTTP response as a fixture under <dir>/<module>/')
   .option('--dry-run', 'collect and print the report, write nothing')
@@ -52,6 +61,7 @@ program
       out: string;
       products: string;
       previous: string | false;
+      rebuild?: string[];
       cacheDir: string;
       recordFixtures?: string;
       dryRun?: boolean;
@@ -63,6 +73,7 @@ program
         ...(opts.only && { only: opts.only }),
         out: path.resolve(opts.out),
         previous: opts.previous === false ? null : opts.previous,
+        ...(opts.rebuild && { rebuild: opts.rebuild }),
         cacheDir: path.resolve(opts.cacheDir),
         ...(opts.recordFixtures && { recordFixtures: path.resolve(opts.recordFixtures) }),
         dryRun: opts.dryRun ?? false,
