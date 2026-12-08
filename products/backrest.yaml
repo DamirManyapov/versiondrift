@@ -1,0 +1,21 @@
+# yaml-language-server: $schema=../schemas/module.schema.json
+# Added 2026-12-08; checked against the live sources. One release line; betas (v1.15.0-beta.1) are GitHub
+# pre-releases and skipped. No advisories have been published yet (repository, GitHub Advisory Database, OSV, NVD);
+# the repository advisories are where they would appear.
+id: backrest
+name: Backrest
+vendor: Gareth George
+category: backup
+homepage: https://garethgeorge.github.io/backrest/
+description: Web UI and scheduler for restic backups.
+versionScheme: semver
+tagFilter:
+  include: '^v?\d+\.\d+\.\d+$'
+sources:
+  releases: { type: github, repo: garethgeorge/backrest }
+  security:
+    - { type: ghsa, repo: garethgeorge/backrest }
+detect:
+  - docker: { image: garethgeorge/backrest, tag: '^v?(\d+\.\d+\.\d+)(?!.*[-.](?:alpha|beta|rc)[.\d]*(?:-|$))' }
+  - command: { run: "backrest --version", regex: 'backrest version: v?(\d+\.\d+\.\d+)' }
+maintainers: ["@DamirManyapov"]

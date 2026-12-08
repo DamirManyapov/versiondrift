@@ -20,5 +20,5 @@ sources:
     - { type: nvd, cpe: "cpe:2.3:a:mongodb:mongodb" }
   eol: { type: endoflife, product: mongodb }
 detect:
-  - docker: { image: mongo, tag: '^(\d+\.\d+\.\d+)' }
+  - docker: { image: mongo, tag: '^v?(\d+\.\d+\.\d+)(?!.*[-.](?:alpha|beta|rc)[.\d]*(?:-|$))' }
 maintainers: ["@DamirManyapov"]

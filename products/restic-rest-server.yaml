@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=../schemas/module.schema.json
+# Added 2026-12-08; checked against the live sources. restic's REST backend; the restic module is the client.
+# One release line. No advisories have been published yet (repository, GitHub Advisory Database, OSV, NVD); the
+# repository advisories are where they would appear. The notes use restic's changelog layout: a summary of
+# "Sec/Fix/Chg/Enh" lines, then the same changes in detail.
+id: restic-rest-server
+name: restic REST server
+aliases: [rest-server]
+vendor: restic
+category: backup
+homepage: https://github.com/restic/rest-server
+description: HTTP server implementing restic's REST backend API.
+versionScheme: semver
+tagFilter:
+  include: '^v?\d+\.\d+\.\d+$'
+sources:
+  releases: { type: github, repo: restic/rest-server }
+  security:
+    - { type: ghsa, repo: restic/rest-server }
+classify:
+  keywords:
+    security: ["Sec:", "Security #"]
+    fix: ["Fix:", "Bugfix #"]
+    feature: ["Enh:", "Enhancement #"]
+detect:
+  - docker: { image: restic/rest-server, tag: '^v?(\d+\.\d+\.\d+)(?!.*[-.](?:alpha|beta|rc)[.\d]*(?:-|$))' }
+  - command: { run: "rest-server --version", regex: 'rest-server (\d+\.\d+\.\d+)' }
+maintainers: ["@DamirManyapov"]

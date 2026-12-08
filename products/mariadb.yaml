@@ -23,5 +23,5 @@ sources:
   eol: { type: endoflife, product: mariadb }
 detect:
   - sql: { engine: mysql, query: "SELECT VERSION()" }
-  - docker: { image: mariadb, tag: '^(\d+\.\d+\.\d+)' }
+  - docker: { image: mariadb, tag: '^v?(\d+\.\d+\.\d+)(?!.*[-.](?:alpha|beta|rc)[.\d]*(?:-|$))' }
 maintainers: ["@DamirManyapov"]

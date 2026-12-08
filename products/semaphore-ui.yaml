@@ -1,0 +1,33 @@
+# yaml-language-server: $schema=../schemas/module.schema.json
+# Added 2026-12-08; checked against the live sources. Formerly Ansible Semaphore; the id says "ui" because Semaphore
+# alone is also a CI/CD service. SECURITY.md supports the two newest minor lines (2.20, 2.19) and both get patch
+# releases, hence the tracks: a new minor needs its track and the oldest one dropped.
+# GitHub releases are drafts published by hand, and some never are (v2.20.24 is the `latest` image but has no
+# release), so Docker Hub's v-tags add the versions that shipped as images, without notes. Tags with neither
+# (v2.19.19, v2.19.22) are left out.
+# Security: the repository advisories; the global database lists the current Go module with pseudo-versions only,
+# the old module path (ansible-semaphore) carries the 2023 advisories. NVD has no CPE for the 2026 CVEs.
+id: semaphore-ui
+name: Semaphore UI
+aliases: [semaphore, semaphoreui, ansible-semaphore]
+vendor: Semaphore UI
+category: ci-cd
+homepage: https://semaphoreui.com
+description: Web UI and API for running Ansible, Terraform/OpenTofu, PowerShell and other DevOps tools.
+versionScheme: semver
+tagFilter:
+  include: '^v?\d+\.\d+\.\d+$'   # drops -alpha/-beta/-rc and the -ansible*/-powershell* image variants
+tracks:
+  - { id: "2.20", match: '^2\.20\.' }
+  - { id: "2.19", match: '^2\.19\.' }
+sources:
+  releases:
+    - { type: github, repo: semaphoreui/semaphore }
+    - { type: dockerhub, repo: semaphoreui/semaphore, tagRegex: '^v\d+\.\d+\.\d+$' }
+  security:
+    - { type: ghsa, repo: semaphoreui/semaphore }
+    - { type: ghsa, ecosystem: go, package: github.com/ansible-semaphore/semaphore }
+detect:
+  - docker: { image: semaphoreui/semaphore, tag: '^v?(\d+\.\d+\.\d+)(?!.*[-.](?:alpha|beta|rc)[.\d]*(?:-|$))' }
+  - command: { run: "semaphore version", regex: '^v?(\d+\.\d+\.\d+)' }
+maintainers: ["@DamirManyapov"]

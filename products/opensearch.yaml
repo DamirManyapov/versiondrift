@@ -19,5 +19,5 @@ sources:
     - { type: ghsa, repo: opensearch-project/OpenSearch }
   eol: { type: endoflife, product: opensearch }
 detect:
-  - docker: { image: opensearchproject/opensearch, tag: '^(\d+\.\d+\.\d+)' }
+  - docker: { image: opensearchproject/opensearch, tag: '^v?(\d+\.\d+\.\d+)(?!.*[-.](?:alpha|beta|rc)[.\d]*(?:-|$))' }
 maintainers: ["@DamirManyapov"]

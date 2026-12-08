@@ -15,5 +15,5 @@ sources:
     - { type: nvd, cpe: "cpe:2.3:a:dovecot:dovecot" }
   eol: { type: endoflife, product: dovecot }
 detect:
-  - docker: { image: dovecot/dovecot, tag: '^(\d+\.\d+\.\d+)' }
+  - docker: { image: dovecot/dovecot, tag: '^v?(\d+\.\d+\.\d+)(?!.*[-.](?:alpha|beta|rc)[.\d]*(?:-|$))' }
 maintainers: ["@DamirManyapov"]

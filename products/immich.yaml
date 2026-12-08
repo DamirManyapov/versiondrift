@@ -15,5 +15,5 @@ sources:
   security:
     - { type: ghsa, repo: immich-app/immich }
 detect:
-  - docker: { image: ghcr.io/immich-app/immich-server }
+  - docker: { image: ghcr.io/immich-app/immich-server, tag: '^v?(\d+\.\d+\.\d+)(?!.*[-.](?:alpha|beta|rc)[.\d]*(?:-|$))' }
 maintainers: ["@DamirManyapov"]
