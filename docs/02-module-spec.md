@@ -110,7 +110,7 @@ maintainers: ["@github-handle"]  # who to ping when the module breaks
 | `notes` | releasesExtra only: notes per version | `url` with `{version}` (or its first four numbers `{major}`, `{minor}`, `{patch}`, `{build}`: `…/mysql/{major}.{minor}/en/news-{major}-{minor}-{patch}.html`), or `{url}` (the release's own link); `select?` (CSS selector for the part of an HTML page that holds the notes, `#docContent`; self-links `§ ¶ #` dropped; its opening dates an undated release); `format?` (`text` default); `dialect?` (`debian-announcement`: the bug-fix and security tables of a point release announcement; `microsoft-kb`: a Windows update's KB article); `override?` (replace notes the primary source already has, e.g. an RSS summary); `perRun?` (fetches per run, default 200, for sites that throttle) | notes (and the first line's date) for releases being classified |
 | `apt` | versions of a package in an APT repository | `url` (the `Packages` index), `package`, `versionRegex?` (e.g. drop the Debian revision `-1`) | versions (no dates or notes) |
 | `debian-changelog` | a package's `debian/changelog` | `url`, `versionRegex?` | notes (Markdown bullets) and the signature line's date per version |
-| `changelog` | a changelog file in a vendor's own layout | `url`, `dialect` (`zabbix`) | notes per version (Zabbix: one ChangeLog per release branch; a final release "released without any changes" gets its rc's notes) |
+| `changelog` | a changelog file in a vendor's own layout | `url`, `dialect` (`zabbix`) | notes per version (Zabbix: one ChangeLog per release branch; a final release gathers the notes of its alpha, beta and rc versions, where Zabbix lists the changes) |
 
 `sources.releases` may be a list: each source adds the versions it knows, the first to name a version wins and later
 ones fill in missing notes, dates and links (RouterOS: stable RSS + the long-term history page + channel pointers +
@@ -209,7 +209,7 @@ NVD, where Mattermost files a range per affected branch. Its tracks are the Exte
 any other version follows `latest`. A new minor is tagged up to two weeks before its announced release day and is
 listed from the tag on, without notes until the changelog names it.
 
-Known gaps: Zabbix takes its notes from the ChangeLog of each supported release branch (7.4, 7.0, 6.0);
+Known gaps: Zabbix takes its notes from the ChangeLog of each supported release branch (8.0, 7.4, 7.0, 6.0);
 a new LTS branch needs its line added to the module.
 Other products taken from tags (dovecot, gitlab, …) have no notes
 either; endoflife.date release sources only know the latest release of each cycle.

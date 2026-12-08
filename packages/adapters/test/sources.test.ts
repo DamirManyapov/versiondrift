@@ -208,6 +208,31 @@ describe('changelog files (Zabbix)', () => {
     );
     expect(releases.find((r) => r.version === '7.4.15rc1')?.notes?.body).toBe(final?.notes?.body);
   });
+
+  it('gives a final release the notes of all its pre-releases, not only the last rc', () => {
+    const sep = '-'.repeat(80);
+    const block = (heading: string, ...lines: string[]) => [`Changes for ${heading}`, '', ...lines, '', sep];
+    const text = [
+      ...block('8.0.1rc1', 'Bug fixes:', '..F....... [ZBX-9] not released yet (someone)'),
+      ...block('8.0.0', '8.0.0rc2 was released as 8.0.0 without any changes'),
+      ...block('8.0.0rc2', 'Bug fixes:', '..F....... [ZBX-3] fixed in rc2 (someone)'),
+      ...block('8.0.0rc1', 'Bug fixes:', '..F....... [ZBX-2] fixed in rc1 (someone)'),
+      ...block('8.0.0alpha1', 'New features:', 'A......... [ZBXNEXT-1] added in alpha1 (someone)'),
+      ...block('7.4.16', '7.4.16rc1 was released as 7.4.16 without any changes'),
+      ...block('7.4.16rc1', 'Bug fixes:', '..F....... [ZBX-1] fixed in 7.4.16rc1 (someone)'),
+    ].join('\n');
+    const notes = new Map(parseZabbixChangelog(text).map((r) => [r.version, r.notes?.body]));
+    expect(notes.get('8.0.0')).toBe(
+      [
+        '### Bug fixes\n- [ZBX-3] fixed in rc2 (someone)',
+        '### Bug fixes\n- [ZBX-2] fixed in rc1 (someone)',
+        '### New features\n- [ZBXNEXT-1] added in alpha1 (someone)',
+      ].join('\n\n'),
+    );
+    expect(notes.get('8.0.0rc1')).toBe('### Bug fixes\n- [ZBX-2] fixed in rc1 (someone)');
+    expect(notes.get('7.4.16')).toBe('### Bug fixes\n- [ZBX-1] fixed in 7.4.16rc1 (someone)');
+    expect(notes.has('8.0.1')).toBe(false);
+  });
 });
 
 describe('Debian packaging (Proxmox)', () => {
