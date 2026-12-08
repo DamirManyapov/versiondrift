@@ -49,7 +49,7 @@ describe('ghsa: repository advisories without a CVE', () => {
 });
 
 describe('ghsa: more than 100 repository advisories, CVSS 4.0 only', () => {
-  it('follows the Link cursor (GitHub ignores page=) and takes a 4.0 score when there is no 3.x one', async () => {
+  it('follows the Link cursor (GitHub ignores page=) and takes a 4.0 score when 3.x is unscored', async () => {
     const advisory = (n: number, cvss4?: number) => ({
       ghsa_id: `GHSA-0000-0000-${String(n).padStart(4, '0')}`,
       cve_id: null,
@@ -57,7 +57,7 @@ describe('ghsa: more than 100 repository advisories, CVSS 4.0 only', () => {
       severity: 'medium',
       cvss: { score: null, vector_string: null },
       cvss_severities: {
-        cvss_v3: { score: null, vector_string: null },
+        cvss_v3: { score: 0, vector_string: null }, // how GitHub writes "unscored"
         cvss_v4: cvss4
           ? { score: cvss4, vector_string: 'CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N' }
           : null,

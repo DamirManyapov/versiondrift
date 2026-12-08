@@ -38,10 +38,15 @@ export function nextLink(header: string | undefined): string | undefined {
     .find((url) => url !== undefined);
 }
 
-/** CVSS 3.x when there is one, else 4.0 (some projects score in 4.0 only), as NVD prefers them. */
+/**
+ * CVSS 3.x when there is one, else 4.0 (some projects score in 4.0 only), as NVD prefers them. GitHub writes an
+ * unscored metric as score 0 without a vector: that is no score (NVD's may follow), not a 0.0 one.
+ */
 function pickCvss(a: GhAdvisory): { score: number; vector: string } | undefined {
-  for (const c of [a.cvss_severities?.cvss_v3, a.cvss, a.cvss_severities?.cvss_v4])
-    if (c?.score !== null && c?.score !== undefined) return { score: c.score, vector: c.vector_string ?? '' };
+  for (const c of [a.cvss_severities?.cvss_v3, a.cvss, a.cvss_severities?.cvss_v4]) {
+    if (c?.score === null || c?.score === undefined || (c.score === 0 && !c.vector_string)) continue;
+    return { score: c.score, vector: c.vector_string ?? '' };
+  }
   return undefined;
 }
 
