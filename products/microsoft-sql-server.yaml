@@ -1,0 +1,87 @@
+# yaml-language-server: $schema=../schemas/module.schema.json
+# Added 2026-12-08; checked against the live sources. A version is the build number as
+# SERVERPROPERTY('ProductVersion') shows it (also the number after " - " in @@VERSION): 16.0.4325.4. The build tells
+# the servicing path apart, so each version line has two channels, both supported by Microsoft: CU, the cumulative
+# updates and the security fixes on top of the latest one ("CU27 + GDR"; 16.0.4xxx), and GDR, security fixes only on
+# top of RTM (16.0.1xxx). A server on the GDR path is up to date at the latest GDR build, not behind the latest CU.
+# SQL Server 2016 ended on 2026-07-14 (its SP3 builds and the Azure Connect Pack are kept for the EOL status); older
+# versions only get their lifecycle branch, so a 2014 or 2012 build reads as end-of-life.
+# No security source yet: MSRC names the CU path after the current CU ("… (CU27)") and gives it the same lower bound
+# as the GDR path, and NVD files one CPE per version, so neither yields correct ranges without an adapter change.
+id: microsoft-sql-server
+name: Microsoft SQL Server
+aliases: [mssql, mssqlserver, sql-server]
+vendor: Microsoft
+category: database
+homepage: https://www.microsoft.com/sql-server
+description: Microsoft's relational database server for Windows and Linux.
+versionScheme: regex
+versionRegex: '^(\d+)\.(\d+)\.(\d+)\.(\d+)$'
+branchGroups: 2
+defaultTrack: 2025-cu
+tracks:
+  - { id: 2025-cu, group: SQL Server 2025, label: CU, match: '^17\.0\.[4-9]\d{3}\.' }
+  - { id: 2025-gdr, group: SQL Server 2025, label: GDR, match: '^17\.0\.1\d{3}\.' }
+  - { id: 2022-cu, group: SQL Server 2022, label: CU, match: '^16\.0\.[4-9]\d{3}\.' }
+  - { id: 2022-gdr, group: SQL Server 2022, label: GDR, match: '^16\.0\.1\d{3}\.' }
+  - { id: 2019-cu, group: SQL Server 2019, label: CU, match: '^15\.0\.[4-9]\d{3}\.' }
+  - { id: 2019-gdr, group: SQL Server 2019, label: GDR, match: '^15\.0\.2\d{3}\.' }
+  - { id: 2017-cu, group: SQL Server 2017, label: CU, match: '^14\.0\.3\d{3}\.' }
+  - { id: 2017-gdr, group: SQL Server 2017, label: GDR, match: '^14\.0\.[12]\d{3}\.' }
+  - { id: 2016-sp3, group: SQL Server 2016, label: SP3, match: '^13\.0\.[1-6]\d{3}\.' }
+  - { id: 2016-acp, group: SQL Server 2016, label: Azure Connect Pack, match: '^13\.0\.7\d{3}\.' }
+sources:
+  releases:
+    # "SQL Server 20xx build versions" (learn.microsoft.com's troubleshoot/sql/releases pages redirect here): a CU
+    # table and a GDR table, one row per build ("CU27 + GDR | 16.0.4315.2 | 2022.160.4315.2 | … | KB5129300 |
+    # November 10, 2026"), each linking its KB article.
+    - type: html
+      url: https://support.microsoft.com/en-us/servicing/sql/sql-server-2025/kb5005684-build-versions
+      select: { item: tr, body: script }
+      versionRegex: '^[^|]+ \| (17\.0\.\d+\.\d+) \|'
+      dateFormat: MMM D, YYYY
+    - type: html
+      url: https://support.microsoft.com/en-us/servicing/sql/sql-server-2022/kb5023451-build-versions
+      select: { item: tr, body: script }
+      versionRegex: '^[^|]+ \| (16\.0\.\d+\.\d+) \|'
+      dateFormat: MMM D, YYYY
+    - type: html
+      url: https://support.microsoft.com/en-us/servicing/sql/sql-server-2019/kb4518398-build-versions
+      select: { item: tr, body: script }
+      versionRegex: '^[^|]+ \| (15\.0\.\d+\.\d+) \|'
+      dateFormat: MMM D, YYYY
+    - type: html
+      url: https://support.microsoft.com/en-us/servicing/sql/sql-server-2017/kb4047329-build-versions
+      select: { item: tr, body: script }
+      versionRegex: '^[^|]+ \| (14\.0\.\d+\.\d+) \|'
+      dateFormat: MMM D, YYYY
+    - type: html
+      url: https://support.microsoft.com/en-us/servicing/sql/sql-server-2016/kb3177312-build-versions
+      select: { item: tr, body: script }
+      versionRegex: '^[^|]+ \| (13\.0\.\d+\.\d+) \|'
+      dateFormat: MMM D, YYYY
+  releasesExtra:
+    # The KB article: a security update lists the CVEs it fixes; a CU only its build numbers (its fix table is not read).
+    - type: notes
+      url: '{url}'
+      dialect: microsoft-kb
+      perRun: 12                 # support.microsoft.com blocks fast clients: the history fills in over a few weeks
+  eol:
+    type: endoflife
+    product: mssqlserver
+    # endoflife.date names cycles by build prefix and service pack; the last service pack of each version is its branch.
+    cycles:
+      "17.0": "17.0"
+      "16.0": "16.0"
+      "15.0": "15.0"
+      "14.0": "14.0"
+      "13.0-sp3": "13.0"
+      "12.0-sp3": "12.0"
+      "11.0-sp4": "11.0"
+detect:
+  # Windows: a login without any role is enough to read the version. Linux: the mssql-server package ("16.0.4325.4-1").
+  # The mcr.microsoft.com/mssql/server image tags name the CU ("2022-CU28-ubuntu-22.04"), not the build.
+  - command: { run: 'sqlcmd -E -h -1 -Q "SELECT SERVERPROPERTY(''ProductVersion'')"', regex: '(\d+\.\d+\.\d+\.\d+)' }
+  - command: { run: "dpkg-query -W -f='${Version}' mssql-server", regex: '^(\d+\.\d+\.\d+\.\d+)' }
+  - command: { run: "rpm -q --qf '%{VERSION}' mssql-server", regex: '^(\d+\.\d+\.\d+\.\d+)' }
+maintainers: ["@DamirManyapov"]
