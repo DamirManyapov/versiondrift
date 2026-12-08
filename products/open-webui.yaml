@@ -1,0 +1,30 @@
+# yaml-language-server: $schema=../schemas/module.schema.json
+# Added 2026-12-08; checked against the live sources. One release line (0.x, no backports); every release is a
+# GitHub release "vX.Y.Z" with Added / Fixed / Changed notes. The same builds are pushed to ghcr.io and Docker Hub
+# as "v0.14.0", "0.14.0" and variants ("0.14.0-cuda", "0.14.0-ollama", "0.14.0-slim"), next to "main" and "git-<sha>".
+id: open-webui
+name: Open WebUI
+aliases: [openwebui]
+vendor: Open WebUI
+category: other
+homepage: https://openwebui.com
+description: Self-hosted web interface for LLMs (Ollama and OpenAI-compatible APIs).
+versionScheme: semver
+tagFilter:
+  include: '^v?\d+\.\d+\.\d+$'
+sources:
+  releases: { type: github, repo: open-webui/open-webui }
+  # The reviewed GitHub Advisory Database first: its ranges are cleaned up (the repository's own advisories have
+  # slips such as "0.6.5" for "< 0.6.6", "<= v0.6.34" or no range at all) and it carries the older huntr.dev CVEs
+  # the repository never published; the repository adds advisories not reviewed yet. NVD fills the few 2024 CVEs
+  # neither has (or has without a usable range, CVE-2024-30256 "v0.1.111").
+  security:
+    - { type: ghsa, ecosystem: pip, package: open-webui }
+    - { type: ghsa, repo: open-webui/open-webui }
+    - { type: nvd, cpe: "cpe:2.3:a:openwebui:open_webui" }
+detect:
+  - http: { path: /api/version, jsonPath: $.version, defaultPort: 8080 }
+  - docker: { image: ghcr.io/open-webui/open-webui, tag: '^v?(\d+\.\d+\.\d+)(?!.*[-.](?:alpha|beta|rc)[.\d]*(?:-|$))' }
+  - docker: { image: openwebui/open-webui, tag: '^v?(\d+\.\d+\.\d+)(?!.*[-.](?:alpha|beta|rc)[.\d]*(?:-|$))' }
+  - command: { run: "pip show open-webui", regex: 'Version: (\d+\.\d+\.\d+)' }
+maintainers: ["@DamirManyapov"]

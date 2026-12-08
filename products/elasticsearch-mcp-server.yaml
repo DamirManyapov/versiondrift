@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=../schemas/module.schema.json
+# Added 2026-12-08; checked against the live sources. Deprecated by Elastic: since 0.4.6 (2025-10-24) the README says
+# it will only receive critical security updates and that the Agent Builder MCP endpoint of Elasticsearch 9.2+
+# supersedes it. endoflife.date has no entry and Elastic gives no end date, so no EOL is set. Versions up to 0.3.1 were
+# the npm package @elastic/mcp-server-elasticsearch; from 0.4.0 it is a Rust server shipped as a container image.
+# The image is docker.elastic.co/mcp/elasticsearch; Docker Hub's mcp/elasticsearch (Docker's MCP catalog) only has a
+# "latest" tag from July 2025.
+id: elasticsearch-mcp-server
+name: Elasticsearch MCP Server
+aliases: [mcp-server-elasticsearch]
+vendor: Elastic
+category: other
+homepage: https://github.com/elastic/mcp-server-elasticsearch
+description: MCP server connecting AI agents to Elasticsearch. Deprecated (critical security fixes only), superseded by the Agent Builder MCP endpoint.
+versionScheme: semver
+tagFilter:
+  include: '^v?\d+\.\d+\.\d+$'
+sources:
+  releases: { type: github, repo: elastic/mcp-server-elasticsearch }
+  # No advisories published so far, neither in the repository nor for the old npm package.
+  security:
+    - { type: ghsa, repo: elastic/mcp-server-elasticsearch }
+    - { type: ghsa, ecosystem: npm, package: "@elastic/mcp-server-elasticsearch" }
+detect:
+  - docker: { image: docker.elastic.co/mcp/elasticsearch, tag: '^v?(\d+\.\d+\.\d+)(?!.*[-.](?:alpha|beta|rc)[.\d]*(?:-|$))' }   # 0.4.6, 0.4.4-8000-arm64
+  - docker: { image: mcp/elasticsearch }
+  - command: { run: "elasticsearch-core-mcp-server --version", regex: '(\d+\.\d+\.\d+)' }
+maintainers: ["@DamirManyapov"]

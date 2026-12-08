@@ -1,0 +1,24 @@
+# yaml-language-server: $schema=../schemas/module.schema.json
+# Added 2026-12-08; checked against the live sources. Every version is two GitHub releases: "2.32.0" with the notes
+# and "elastalert2-2.32.0" for the Helm chart (a one-line body), which the filter drops. The repository's older tags
+# (v0.1.x, v0.2.x) come from the original Yelp ElastAlert and are not releases here. No advisories have been published
+# for it so far (neither in the repository nor for the PyPI package); both are watched.
+id: elastalert2
+name: ElastAlert 2
+aliases: [elastalert]
+vendor: ElastAlert 2 maintainers
+category: monitoring
+homepage: https://github.com/jertel/elastalert2
+description: Alerting on anomalies, spikes and patterns in Elasticsearch and OpenSearch data.
+versionScheme: semver
+tagFilter:
+  include: '^\d+\.\d+\.\d+$'
+sources:
+  releases: { type: github, repo: jertel/elastalert2 }
+  security:
+    - { type: ghsa, ecosystem: pip, package: elastalert2 }
+    - { type: ghsa, repo: jertel/elastalert2 }
+detect:
+  - docker: { image: jertel/elastalert2, tag: '^v?(\d+\.\d+\.\d+)(?!.*[-.](?:alpha|beta|rc)[.\d]*(?:-|$))' }
+  - command: { run: "pip show elastalert2", regex: 'Version: (\d+\.\d+\.\d+)' }
+maintainers: ["@DamirManyapov"]

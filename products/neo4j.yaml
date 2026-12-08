@@ -1,0 +1,45 @@
+# yaml-language-server: $schema=../schemas/module.schema.json
+# Added 2026-12-08; checked against the live sources. The GitHub releases stopped in 2017; the tags are current
+# ("2026.10.2", "5.26.34", "4.4.48"), dated by the release commit, a few days before the release notes on neo4j.com.
+# Since 2025 Neo4j ships calendar versions (2025.01 … 2026.10, one a month, each supported until the next), next to the
+# 5.26 LTS line; "2026.08.1" has a zero-padded minor, which semver rejects, hence calver. Calendar releases follow
+# "latest"; the LTS lines are tracks (4.4 ended 2025-11-30 but still got patches into 2026).
+id: neo4j
+name: Neo4j
+vendor: Neo4j, Inc.
+category: database
+homepage: https://neo4j.com
+logo: simpleicons:neo4j
+description: Graph database.
+versionScheme: calver
+tagFilter:
+  include: '^\d+\.\d+\.\d+$'   # drops milestones, alphas, RCs and the browser-x.y.z tags
+  exclude: '^1\.0\.0$'         # a stray tag on a 2022 commit
+tracks:
+  - { id: "5.26", match: '^5\.26\.', label: LTS }
+  - { id: "4.4", match: '^4\.4\.', label: LTS }
+sources:
+  releases: { type: github, repo: neo4j/neo4j, useTags: true }
+  releasesExtra:
+    # The release notes page of each version on neo4j.com: "neo4j-5-26-34", a few calendar releases without the dashes
+    # ("neo4j-2026102"). A page that does not exist redirects to the archive, which the selector does not match.
+    # A first run lists every tag, so the fetches are capped; the rest of the newest tags follow in later runs.
+    - type: notes
+      url: https://neo4j.com/release-notes/database/neo4j-{major}-{minor}-{patch}/
+      select: 'section#content div.small-10:has(> p:first-child)'
+      perRun: 60
+    - type: notes
+      url: https://neo4j.com/release-notes/database/neo4j-{major}{minor}{patch}/
+      select: 'section#content div.small-10:has(> p:first-child)'
+      perRun: 10
+  # The repository publishes no advisories. Neo4j files its CVEs with NVD, a range per affected line (5.26 and the
+  # calendar releases); the reviewed GitHub Advisory Database carries some of them for the Maven package.
+  security:
+    - { type: ghsa, ecosystem: maven, package: "org.neo4j:neo4j" }
+    - { type: nvd, cpe: "cpe:2.3:a:neo4j:neo4j" }
+  eol: { type: endoflife, product: neo4j }
+detect:
+  - http: { path: /, jsonPath: $.neo4j_version, defaultPort: 7474 }
+  - docker: { image: neo4j, tag: '^v?(\d+\.\d+\.\d+)(?!.*[-.](?:alpha|beta|rc)[.\d]*(?:-|$))' }   # 2026.10.2, 5.26.34-enterprise, 5.26.34-community-ubi10
+  - command: { run: "neo4j-admin --version", regex: '(\d+\.\d+\.\d+)' }
+maintainers: ["@DamirManyapov"]
