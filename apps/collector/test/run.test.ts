@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createFetcher, fixtureFetch, type FetchFn } from '@versiondrift/adapters';
-import { FeedIndex, FeedProduct, Health, Images, Versions } from '@versiondrift/schema';
+import { FeedIndex, FeedProduct, Health, Images, StatusTable, Versions } from '@versiondrift/schema';
 import { describe, expect, it } from 'vitest';
 import { isoWeek, runCollector, type RunOptions } from '../src/index.ts';
 
@@ -152,6 +152,14 @@ describe('runCollector', () => {
       'analogic/poste.io': { product: 'poste-io', tag: '^(\\d+\\.\\d+\\.\\d+)' },
       'grafana/grafana': { product: 'grafana', label: { name: 'org.opencontainers.image.version' } },
     });
+
+    // One status table per product: the verdict on each stable release.
+    const status = await readJson(path.join(env.out, 'v1/status/grafana.json'), StatusTable);
+    expect(status.product).toBe('grafana');
+    expect(Object.keys(status.versions)).toEqual(
+      grafana.releases.filter((r) => !r.prerelease).map((r) => r.version),
+    );
+    expect(status.versions[status.latest!]).toMatchObject({ newerInTrack: 0 });
   });
 
   it('is stable across runs: nothing new, items and firstSeenAt unchanged', async () => {

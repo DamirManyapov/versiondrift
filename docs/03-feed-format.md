@@ -15,8 +15,9 @@ Breaking changes to the format create `/v2/`; additive changes bump `formatVersi
 | `v1/health.json` | | per-module collection status (for the status page and module maintainers) |
 | `v1/week/<isoYear>-W<isoWeek>.json` | | precomputed weekly digest across all products (for RSS / SEO / "This week") |
 | `v1/images.json` | small | since 1.4: container image → product id (and how to read the version from its tag), from the modules' `detect: docker` rules — for clients that see running containers |
+| `v1/status/<id>.json` | 10–360 KB, ~10 KB gz | since 1.5: the verdict on every stable release of the product, keyed by version — for clients that know a version but not the status engine (the Zabbix template) |
 | `v1/versions.json` | small | since 1.2: per product the 20 newest stable releases, the newest release of each lifecycle branch and whether the notes have items (sitemap, links) |
-| `versiondrift-feed.tar.gz` | ~4 MB | the offline package: this `v1/` tree (signed index, every product, catalog, health, versions, weekly digests) plus a `README.txt`, as one ustar + gzip archive for instances without Internet access (docs/07) |
+| `versiondrift-feed.tar.gz` | ~4 MB | the offline package: this `v1/` tree (signed index, every product, catalog, health, versions, weekly digests; not the status tables, which an instance computes from the product files) plus a `README.txt`, as one ustar + gzip archive for instances without Internet access (docs/07) |
 
 ## `index.json`
 
@@ -138,6 +139,36 @@ Breaking changes to the format create `/v2/`; additive changes bump `formatVersi
   version label to their base OS (`24.04`). Each
   image belongs to one product (`pnpm modules:validate` checks this). Not in `catalog.json`: clients up to 0.1.x
   parse that file strictly and would reject a new field.
+- `status/<id>.json` (since 1.5, every run, for the products collected in it): `computeStatus` (docs/05) with the
+  default settings for each stable release, from `statusTable()` in `packages/core`.
+
+  ```json
+  { "formatVersion": "1.5", "generatedAt": "2026-12-08T02:14:07Z", "product": "n8n", "stale": false,
+    "lastSuccessAt": "2026-12-08T02:14:07Z", "latest": "3.4.5", "tracks": { "2": "2.50.8", "1": "1.123.104" },
+    "criticalCvss": 7,
+    "versions": {
+      "2.44.6": { "status": "critical", "track": "2", "latestInTrack": "2.50.8", "newerInTrack": 28,
+        "otherTrackNewer": true, "eol": false, "eolDate": null, "eolSoon": false, "maxCvss": 8.7,
+        "kev": false, "kevIds": [],
+        "vulns": { "total": 19, "critical": 0, "high": 5, "medium": 14, "low": 0, "unknown": 0 },
+        "worst": { "id": "GHSA-9p7v-45m2-wxgj", "severity": "high", "cvss": 8.7, "kev": false,
+          "url": "https://github.com/n8n-io/n8n/security/advisories/GHSA-9p7v-45m2-wxgj", "fixedIn": "3.0.1" },
+        "others": ["GHSA-w6f8-8qh4-h3j4", "…"] } } }
+  ```
+
+  Keys are the releases' `version` exactly as in the product file (as the vendor writes it, a leading `v` stripped):
+  what `images.json` extracts from a tag, label or variable. A version that is not a key — a pre-release, a build of
+  one's own, a release newer than the last collection — has no verdict; a client says so rather than guessing.
+  Every field is always present (`null` / `[]` / `0` when empty). `track` is the track the version belongs to
+  (`trackOf`), else the product's `defaultTrack`; `latestInTrack` its newest release; `otherTrackNewer` that a newer
+  release exists outside it (a new major line). `eol` includes an `eolDate` already past at `generatedAt`; `eolSoon`
+  is within 90 days. `vulns` counts the affecting advisories by severity; `worst` is the worst of them — KEV first,
+  then the highest CVSS, then severity — with `fixedIn`, the release that fixes this version (`fixedIn()` in
+  `packages/core`); `others` lists the next ten by id. The status uses `criticalCvss` 7.0 and counts KEV as critical;
+  a client with its own threshold compares it with `maxCvss` and `kev`. Every release is kept (n8n: 580 versions,
+  360 KB, ~8 KB gzipped): an old version is exactly what such a client needs to look up. A self-hosted instance serves
+  the same file at `/feed/v1/status/<id>.json`, computed from its verified product file, with the feed's
+  `generatedAt` (docs/07).
 - `releases[].sortKey`: opaque, from `sortKey()` in `packages/core`; comparing two keys as plain byte strings gives
   the scheme's version order (equal keys = equal versions), so clients and SQL can `ORDER BY` it without parsing.
   Only comparable within one product. Changes to the encoding bump `formatVersion`.
@@ -162,6 +193,6 @@ Breaking changes to the format create `/v2/`; additive changes bump `formatVersi
 
 ## Caching
 
-`index.json`, `index.json.minisig`, `catalog.json`, `versions.json`, `health.json`, `images.json` and `versiondrift-feed.tar.gz` are
+`index.json`, `index.json.minisig`, `catalog.json`, `versions.json`, `health.json`, `images.json`, `status/*.json` and `versiondrift-feed.tar.gz` are
 served with `Cache-Control: public, max-age=300, stale-while-revalidate=3600`, everything else with `max-age=3600, stale-while-revalidate=86400`; R2 adds strong ETags.
 Clients must use conditional requests.

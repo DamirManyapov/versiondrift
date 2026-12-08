@@ -137,6 +137,7 @@ describe('publishFeed', () => {
     expect(cacheControlFor('v1/catalog.json')).toContain('max-age=300');
     expect(cacheControlFor('v1/versions.json')).toContain('max-age=300');
     expect(cacheControlFor('v1/index.json.minisig')).toContain('max-age=300');
+    expect(cacheControlFor('v1/status/grafana.json')).toContain('max-age=300');
     expect(cacheControlFor('v1/products/grafana.json')).toContain('max-age=3600');
   });
 });

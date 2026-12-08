@@ -146,7 +146,11 @@ export async function packBundle(
   const { generatedAt } = index;
   if (typeof generatedAt !== 'string') throw new Error(`${v1}/index.json has no generatedAt`);
   const names = (await listFiles(v1))
-    .filter((f) => (f.endsWith('.json') || f === 'index.json.minisig') && f !== 'index.json')
+    // The status tables are left out: an instance computes them from the verified product files (docs/07).
+    .filter(
+      (f) =>
+        (f.endsWith('.json') || f === 'index.json.minisig') && f !== 'index.json' && !f.startsWith('status/'),
+    )
     .sort();
   if (!names.includes('index.json.minisig')) throw new Error(`${v1}/index.json is not signed`);
   const files: [string, Uint8Array | string][] = [['README.txt', README(generatedAt)]];

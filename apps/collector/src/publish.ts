@@ -10,12 +10,12 @@ import { signFile, type SigningKey } from './minisign.ts';
 import type { R2Bucket } from './r2.ts';
 
 /**
- * Index, signature, catalog, versions, health, images and the offline package change every run and have one URL each;
- * product files are also reachable through versioned URLs. An hour-long cache of catalog.json hid a new product
- * from the catalog page while its own page (read through the index) already worked.
+ * Index, signature, catalog, versions, health, images, the status tables and the offline package change every run and
+ * have one URL each; product files are also reachable through versioned URLs. An hour-long cache of catalog.json hid a
+ * new product from the catalog page while its own page (read through the index) already worked.
  */
 export function cacheControlFor(key: string): string {
-  return /(^|\/)((index|catalog|versions|health|images)\.json|index\.json\.minisig|versiondrift-feed\.tar\.gz)$/.test(
+  return /(^|\/)((index|catalog|versions|health|images)\.json|status\/[^/]+\.json|index\.json\.minisig|versiondrift-feed\.tar\.gz)$/.test(
     key,
   )
     ? 'public, max-age=300, stale-while-revalidate=3600'
@@ -61,7 +61,8 @@ export async function publishFeed(
   );
   await writeFile(path.join(options.dir, 'v1/index.json.minisig'), signature);
 
-  const rank = (f: string) => (f === 'v1/index.json' ? 3 : f.startsWith('v1/products/') ? 0 : 1);
+  const rank = (f: string) =>
+    f === 'v1/index.json' ? 3 : f.startsWith('v1/products/') ? 0 : f.startsWith('v1/status/') ? 1 : 2;
   const ordered = files.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
   const uploaded: string[] = [];
   const skipped: string[] = [];
@@ -73,7 +74,8 @@ export async function publishFeed(
     uploaded.push(key);
   };
 
-  // Product files in parallel, then the rest, then signature + index back to back.
+  // Product files in parallel, then the status tables (in parallel too: one per product, all new every run), then the
+  // rest, then signature + index back to back.
   const products = ordered.filter((f) => rank(f) === 0);
   for (let i = 0; i < products.length; i += 6) {
     await Promise.all(
@@ -88,7 +90,12 @@ export async function publishFeed(
       }),
     );
   }
-  for (const file of ordered.filter((f) => rank(f) === 1))
+  const tables = ordered.filter((f) => rank(f) === 1);
+  for (let i = 0; i < tables.length; i += 6)
+    await Promise.all(
+      tables.slice(i, i + 6).map(async (file) => upload(file, await readFile(path.join(options.dir, file)))),
+    );
+  for (const file of ordered.filter((f) => rank(f) === 2))
     await upload(file, await readFile(path.join(options.dir, file)));
   await options.bucket.put('v1/index.json.minisig', signature, {
     contentType: 'text/plain; charset=utf-8',

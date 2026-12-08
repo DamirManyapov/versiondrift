@@ -10,6 +10,7 @@ import {
   type Fetcher,
   type Logger,
 } from '@versiondrift/adapters';
+import { statusTable } from '@versiondrift/core';
 import {
   validateModules,
   type FeedProduct,
@@ -223,6 +224,7 @@ export async function runCollector(options: RunOptions): Promise<RunResult> {
     }
     const bytes = serializeProduct(product);
     files.set(`v1/products/${id}.json`, bytes);
+    files.set(`v1/status/${id}.json`, JSON.stringify(statusTable(product, now)));
     entries[id] = indexEntry(module, product, bytes, now);
     products.push(product);
     if (before) releaseCounts[id] = { before: before.releases.length, after: product.releases.length };

@@ -26,6 +26,7 @@ export {
   type StatusFlag,
   type StatusSettings,
 } from './status.ts';
+export { statusTable } from './status-table.ts';
 export {
   AGGREGATE_KEYS,
   fleetAggregates,

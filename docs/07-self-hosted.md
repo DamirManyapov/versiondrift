@@ -133,6 +133,10 @@ instance. A sync, at start and on `VD_FEED_SYNC`:
 3. refreshes the unsigned display files (`catalog.json`, `health.json`, `images.json`, `versions.json`, the last 12 weekly digests);
 4. moves everything into place with atomic renames, `index.json` last, and removes products that left the catalog.
 
+The status tables (`/feed/v1/status/<id>.json`, docs/03) are not mirrored: the index doesn't sign them. The instance
+computes each from its verified product file on request (kept per product and day) and gives it the feed's
+`generatedAt`, so the Zabbix template (`integrations/zabbix/`) can use an instance as its feed in a closed network.
+
 Any failure keeps the previous mirror untouched and is logged and recorded in `feed/sync-state.json`
 (`syncedAt`, `generatedAt`, `verified`, `lastError`). Until the first sync finishes (≈ 20 s) pages answer 503.
 The first sync downloads ~15 MB; later ones only what changed.

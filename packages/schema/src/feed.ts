@@ -23,8 +23,8 @@ export type ChangeItem = z.output<typeof ChangeItem>;
 
 // ── Product file: v1/products/<id>.json ─────────────────────────────────────────────────────────────────
 
-/** 1.1 added FeedProduct.moduleHash; 1.4 added v1/images.json. */
-export const FEED_FORMAT_VERSION = '1.4';
+/** 1.1 added FeedProduct.moduleHash; 1.4 added v1/images.json; 1.5 added v1/status/<id>.json. */
+export const FEED_FORMAT_VERSION = '1.5';
 
 const IsoDateTime = z
   .string()
@@ -195,6 +195,66 @@ export const Images = z.strictObject({
   ),
 });
 export type Images = z.output<typeof Images>;
+
+/** The verdict on one version, as computeStatus gives it with the default settings (docs/03 "status"). */
+export const VersionVerdict = z.strictObject({
+  status: z.enum(['critical', 'eol', 'update', 'ok', 'news', 'stale']),
+  /** The track the version belongs to, and that track's newest release. */
+  track: z.string(),
+  latestInTrack: z.string().nullable(),
+  /** Releases newer than this one in its track. */
+  newerInTrack: z.int().min(0),
+  /** A newer release exists outside the track: a new major line. */
+  otherTrackNewer: z.boolean(),
+  eol: z.boolean(),
+  eolDate: IsoDate.nullable(),
+  /** The branch reaches end of life within 90 days. */
+  eolSoon: z.boolean(),
+  maxCvss: z.number().nullable(),
+  /** An affecting advisory is in CISA KEV. */
+  kev: z.boolean(),
+  kevIds: z.array(z.string()),
+  /** Affecting advisories by severity. */
+  vulns: z.strictObject({
+    total: z.int().min(0),
+    critical: z.int().min(0),
+    high: z.int().min(0),
+    medium: z.int().min(0),
+    low: z.int().min(0),
+    unknown: z.int().min(0),
+  }),
+  /** The worst affecting advisory: KEV first, then the highest CVSS. `fixedIn`: the release that fixes this version. */
+  worst: z
+    .strictObject({
+      id: z.string(),
+      severity: z.enum(SEVERITIES),
+      cvss: z.number().nullable(),
+      kev: z.boolean(),
+      url: z.string(),
+      fixedIn: z.string().nullable(),
+    })
+    .nullable(),
+  /** The other affecting advisories, worst first, at most 10. */
+  others: z.array(z.string()),
+});
+export type VersionVerdict = z.output<typeof VersionVerdict>;
+
+/** v1/status/<id>.json (since 1.5): the verdict on every stable release of a product, keyed by version. */
+export const StatusTable = z.strictObject({
+  formatVersion: FormatVersion,
+  generatedAt: IsoDateTime,
+  product: z.string(),
+  /** The product's data could not be collected recently; the verdicts are from the last good data. */
+  stale: z.boolean(),
+  lastSuccessAt: IsoDateTime.nullable(),
+  /** The newest stable release, and the newest of each track. */
+  latest: z.string().nullable(),
+  tracks: z.record(z.string(), z.string()),
+  /** The CVSS score from which an advisory makes a version critical (KEV always does). */
+  criticalCvss: z.number(),
+  versions: z.record(z.string(), VersionVerdict),
+});
+export type StatusTable = z.output<typeof StatusTable>;
 
 export const HealthEntry = z.strictObject({
   status: z.enum(['ok', 'failed']),

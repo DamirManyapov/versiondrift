@@ -78,6 +78,13 @@ test('the user menu leads to the sections of settings; the feed copy is served l
   const index = await request.get('/feed/v1/index.json');
   expect(index.ok()).toBe(true);
   expect(index.headers()['access-control-allow-origin']).toBe('*');
+  // Status tables are computed from the verified product files (the Zabbix template reads them).
+  const status = await request.get('/feed/v1/status/grafana.json');
+  expect(status.ok()).toBe(true);
+  const table = (await status.json()) as { product: string; versions: Record<string, { status: string }> };
+  expect(table.product).toBe('grafana');
+  expect(Object.keys(table.versions).length).toBeGreaterThan(0);
+  expect((await request.get('/feed/v1/status/no-such-product.json')).status()).toBe(404);
   expect((await request.get('/', { maxRedirects: 0 })).headers()['x-robots-tag']).toBe('noindex, nofollow');
   expect(await (await request.get('/robots.txt', { maxRedirects: 0 })).text()).toContain('Disallow: /');
 });
