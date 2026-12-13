@@ -459,6 +459,10 @@
                 "date": {
                   "type": "string",
                   "minLength": 1
+                },
+                "section": {
+                  "description": "The item opens a section: the elements after it, up to the next item, belong to it, and `title`, `date` and `body` are looked up there too; of several `title` matches the first with a version counts.",
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -474,7 +478,7 @@
               "description": "Extracts the version from the item title (a table row: its cells joined by \" | \")."
             },
             "versionFormat": {
-              "description": "Builds the version from versionRegex capture groups, e.g. \"$1-$2\" (version and build).",
+              "description": "Builds the version from versionRegex capture groups, e.g. \"$1-$2\" (version and build); \"${2:-0}\" is group 2, or 0 when it is empty.",
               "type": "string",
               "minLength": 1
             },

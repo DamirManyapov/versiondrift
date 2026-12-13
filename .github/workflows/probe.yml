@@ -18,6 +18,6 @@ jobs:
           for url in $URLS; do
             curl -sSL -m 30 -A 'VersionDriftBot/1.0 (+https://versiondrift.dev/bot)' -o body \
               -w "%{http_code} %{size_download} %{content_type} $url\n" "$url" || echo "failed $url"
-            head -c 600 body 2>/dev/null; echo; echo ---
-            rm -f body
+            if [ -f body ]; then head -c 600 body; echo; rm -f body; fi
+            echo ---
           done

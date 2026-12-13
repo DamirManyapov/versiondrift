@@ -96,7 +96,7 @@ maintainers: ["@github-handle"]  # who to ping when the module breaks
 | `gitlab` | GitLab releases (tags with `useTags: true`) | `host?` (default gitlab.com), `project` (`gitlab-org/gitlab-foss`), `useTags?`, `versionRegex?` | releases + notes; tags: versions + dates |
 | `gitea` | Gitea/Forgejo/Codeberg | `host` (`codeberg.org`), `repo`, `versionRegex?` | releases + notes |
 | `rss` | RSS/Atom feeds | `url`, `versionFrom: title\|link`, `versionRegex` | releases (+ notes from entry body) |
-| `html` | changelog pages without a feed | `url`, `select: { item, title, body, date? }`, `versionRegex`, `versionFormat?` (build the version from several groups: `'$1-$2'`), `dateFormat?` | releases + notes; without a `date` selector the date comes from the title, the start of the body, or the item's link (`./20260912` with `dateFormat: YYYYMMDD`) |
+| `html` | changelog pages without a feed | `url`, `select: { item, title, body, date?, section? }`, `versionRegex`, `versionFormat?` (build the version from several groups: `'$1-$2'`; `${2:-0}` is group 2, or `0` when it is empty), `dateFormat?` | releases + notes; without a `date` selector the date comes from the title, the start of the body, or the item's link (`./20260912` with `dateFormat: YYYYMMDD`) |
 | `dockerhub` | image tags | `repo` (`analogic/poste.io`), `tagRegex?`, `versionRegex?` | versions + push dates (no notes) |
 | `endoflife` | lifecycle, or releases | `product` (endoflife.date slug), `cycles?` (cycle → the version prefix it covers when versions don't start with the cycle name: Windows Server `{ "2022": "20348" }`; other cycles are left out) | branches, EOL dates, LTS flags; as `releases`: the latest release of every cycle (OS and appliances without usable notes; history grows run by run) |
 | `osv` | OSV.dev advisories | `ecosystem`, `package` | advisories with affected ranges |
@@ -133,6 +133,10 @@ other news.
 `body`, an item that is a heading (`h1`–`h6`) owns its following siblings up to the next item — the common
 `<h2>1.2.3</h2><ul>…</ul>` layout — otherwise the item's own content is the body. Without `date`, a date is searched
 in the title using `dateFormat` (tokens `YYYY MM M DD D MMM`, e.g. `YYYYMMDD`, `D MMM YYYY`) or as an ISO date.
+With `section: true` any item owns its following siblings the same way, and `title`, `date` and `body` are looked up
+in them as well; when several elements match `title`, the first one that holds a version is the release (a patch
+tracker that lists a full and a security-only image under one dated paragraph). A link that is a script
+(`javascript:…`) is not a release link; the item's `id`, or an anchor's `name`, makes the link instead.
 An item that only wraps a heading (`<div class="heading-wrapper"><h2>9.5.4</h2></div>`, select it with
 `div.heading-wrapper:has(> h2)`) behaves like the heading. If the title has no date, the start of the body is searched
 too ("Released 05. August 2026"). Sibling combinators like `h2 ~ *` don't work (selectors are relative to the item). An `item` selector that
@@ -180,10 +184,14 @@ Debian takes its point releases from the yearly news archives (`www.debian.org/N
 `chronicles.debian.org/www/News/<year>/`; a new year needs its line) and its notes from each announcement: one line
 listing the included security advisories, then a bug fix per package.
 
-VMware ESXi and vCenter come from Broadcom's build number tables (KB 316595, KB 326316), one table row per release
-(an `html` item `tr` reads as its cells joined by `" | "`). ESXi patches share a version (8.0.3 from Update 3 to 3k),
-so an ESXi release is the version plus its build: `8.0.3-25595708`; vCenter's own `8.0.3.01000` is unique. Their
-release notes pages refuse bot user agents (403), so releases carry the link but no notes.
+VMware ESXi comes from the ESXi Patch Tracker (esxi-patches.v-front.de, one page per branch, built from Broadcom's
+depot): an `html` source with `section: true` per page, the dated paragraph being the item and the image profile
+name the title (`ESXi-8.0U3m-25926933-standard`). ESXi patches share a version (8.0.3 from Update 3 to 3m), so an
+ESXi release is the version plus its build: `8.0.3-25926933`; security-only images (`8.0U3sm`) are not releases.
+vCenter's own `8.0.3.01000` is unique; it was read from Broadcom's build number table (KB 326316, an `html` item `tr`
+reads as its cells joined by `" | "`). Broadcom moved its knowledge base behind a single-page app in December 2026
+and its TechDocs release notes refuse bot user agents (403), so vCenter has no working release source at the moment
+and releases from Broadcom carry a link but no notes.
 
 Windows Server comes from Microsoft's release history (learn.microsoft.com, a table per LTSC version): the monthly
 security updates (B), out-of-band fixes and the first release, without the optional previews and the hotpatch

@@ -124,13 +124,18 @@ const HtmlSource = z.strictObject({
       title: nonEmpty.optional(),
       body: nonEmpty.optional(),
       date: nonEmpty.optional(),
+      section: z.boolean().optional().meta({
+        description:
+          'The item opens a section: the elements after it, up to the next item, belong to it, and `title`, `date` and `body` are looked up there too; of several `title` matches the first with a version counts.',
+      }),
     })
     .meta({ description: 'CSS selectors: one `item` per release, the others relative to it.' }),
   versionRegex: regex(
     'Extracts the version from the item title (a table row: its cells joined by " | ").',
   ).optional(),
   versionFormat: nonEmpty.optional().meta({
-    description: 'Builds the version from versionRegex capture groups, e.g. "$1-$2" (version and build).',
+    description:
+      'Builds the version from versionRegex capture groups, e.g. "$1-$2" (version and build); "${2:-0}" is group 2, or 0 when it is empty.',
   }),
   dateFormat: nonEmpty.optional(),
 });

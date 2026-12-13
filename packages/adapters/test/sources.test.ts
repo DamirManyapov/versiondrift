@@ -695,6 +695,14 @@ describe('extractVersion', () => {
     ).toBe('8.0.3-25595708');
     expect(extractVersion('nothing here', '^ESXi (\\S+) .* (\\d{8})$', '$1-$2')).toBeUndefined();
   });
+
+  it('fills an empty group from the versionFormat default', () => {
+    const regex = '^ESXi-(\\d+\\.\\d+)(?:\\.0|U(\\d))?[a-z]?-(\\d{8})-standard$';
+    const format = '$1.${2:-0}-$3';
+    expect(extractVersion('ESXi-8.0U3m-25926933-standard', regex, format)).toBe('8.0.3-25926933');
+    expect(extractVersion('ESXi-8.0a-20842819-standard', regex, format)).toBe('8.0.0-20842819');
+    expect(extractVersion('ESXi-8.0U3sm-25926924-standard', regex, format)).toBeUndefined();
+  });
 });
 
 describe('parseDate', () => {
@@ -709,6 +717,57 @@ describe('parseDate', () => {
   it('does not guess dates from version numbers or invalid days', () => {
     expect(parseDate('2.5.17')).toBeUndefined();
     expect(parseDate('20260231', 'YYYYMMDD')).toBeUndefined();
+  });
+});
+
+describe('html: sections', () => {
+  const page = `<body><p>Jump to: <a href="#2026-11-19">2026-11-19 (Update 3m)</a></p>
+    <p><b><a name="2026-11-19">2026-11-19 (Update 3m)</a></b></p>
+    <p>Imageprofile <b><a href="javascript:update('ESXi-8.0U3sm-25926924-standard')">ESXi-8.0U3sm-25926924-standard</a></b> (Build 25926924)</p>
+    <table><tr><td>esx-base</td></tr></table>
+    <p>Imageprofile <b><a href="javascript:update('ESXi-8.0U3m-25926933-standard')">ESXi-8.0U3m-25926933-standard</a></b> (Build 25926933)</p>
+    <table><tr><td>esx-base</td></tr></table>
+    <p><b><a name="2025-01-10">2025-01-10 (security only)</a></b></p>
+    <p>Imageprofile <b><a href="javascript:update('ESXi-8.0sb-21203431-standard')">ESXi-8.0sb-21203431-standard</a></b></p>
+    <p><b><a name="2022-10-11">2022-10-11 (GA)</a></b></p>
+    <p>Imageprofile <b><a href="javascript:update('ESXi-8.0.0-20513097-standard')">ESXi-8.0.0-20513097-standard</a></b></p>
+  </body>`;
+  const source = {
+    type: 'html',
+    url: 'https://tracker.test/ESXi-8.0.0.html',
+    select: {
+      item: 'p:has(> b > a[name])',
+      title: 'a[href^="javascript:update"]',
+      date: 'a[name]',
+      body: 'script',
+      section: true,
+    },
+    versionRegex: '^ESXi-(\\d+\\.\\d+)(?:\\.0|U(\\d))?[a-z]?-(\\d{8})-standard$',
+    versionFormat: '$1.${2:-0}-$3',
+  } as const;
+
+  it('reads title and date from the siblings an item owns; the first title with a version counts', () => {
+    expect(parseHtmlReleases(page, source)).toEqual([
+      {
+        version: '8.0.3-25926933',
+        title: 'ESXi-8.0U3m-25926933-standard',
+        url: 'https://tracker.test/ESXi-8.0.0.html#2026-11-19',
+        date: '2026-11-19T00:00:00Z',
+      },
+      {
+        version: '8.0.0-20513097',
+        title: 'ESXi-8.0.0-20513097-standard',
+        url: 'https://tracker.test/ESXi-8.0.0.html#2022-10-11',
+        date: '2022-10-11T00:00:00Z',
+      },
+    ]);
+  });
+
+  it('takes the section as the body when no body selector is given', () => {
+    const { item, title, date, section } = source.select;
+    const [first] = parseHtmlReleases(page, { ...source, select: { item, title, date, section } });
+    expect(first?.notes?.body).toContain('esx-base');
+    expect(first?.notes?.body).not.toContain('2025-01-10');
   });
 });
 

@@ -8,7 +8,8 @@ const DEFAULT_VERSION = /(?<![\w.])v?(\d+(?:\.\d+)+(?:-[0-9A-Za-z]+(?:\.[0-9A-Za
 
 /**
  * Applies a module's versionRegex: the first non-empty capture group wins, or the whole match without groups.
- * A `versionFormat` builds the version from several groups instead ("$1-$2": ESXi's "8.0.3" and build number).
+ * A `versionFormat` builds the version from several groups instead ("$1-$2": ESXi's "8.0.3" and build number);
+ * "${2:-0}" stands for group 2, or "0" when it did not take part in the match ("8.0U3" → 8.0.3, "8.0a" → 8.0.0).
  */
 export function extractVersion(
   text: string,
@@ -18,7 +19,14 @@ export function extractVersion(
   const m = (versionRegex ? new RegExp(versionRegex) : DEFAULT_VERSION).exec(text);
   if (!m) return undefined;
   if (versionFormat)
-    return versionFormat.replace(/\$(\d)/g, (_, n: string) => m[Number(n)] ?? '').trim() || undefined;
+    return (
+      versionFormat
+        .replace(
+          /\$(?:(\d)|\{(\d):-([^}]*)\})/g,
+          (_, n?: string, d?: string, fallback?: string) => m[Number(n ?? d)] || (fallback ?? ''),
+        )
+        .trim() || undefined
+    );
   return m.slice(1).find((g) => g !== undefined && g !== '') ?? (m.length === 1 ? m[0] : undefined);
 }
 
