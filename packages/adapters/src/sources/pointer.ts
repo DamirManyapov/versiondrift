@@ -58,6 +58,10 @@ export async function fetchNotes(
     const markdown = microsoftKb(body);
     return markdown ? { notes: { format: 'markdown', body: markdown } } : undefined;
   }
+  if (source.dialect === 'broadcom-techdocs') {
+    const markdown = broadcomTechdocs(body);
+    return markdown ? { notes: { format: 'markdown', body: markdown } } : undefined;
+  }
   if (source.select !== undefined) {
     const $ = cheerio.load(body);
     const parts = $(source.select);
@@ -134,6 +138,78 @@ export function microsoftKb(html: string): string {
     .trim();
   const lines = [...(month ? [`Security update: includes the ${month}`] : []), ...bullets];
   return lines.map((line) => `- ${line}`).join('\n');
+}
+
+/**
+ * A VMware release notes page on Broadcom TechDocs (vSphere 7.0 and 8.0) as notes. The page is a flat run of
+ * `section` elements: a top heading ("What's New", "Resolved Issues", "Known Issues") or a sub-heading in a section
+ * of its own, then one section per paragraph. What's New gives its list items and paragraphs (a bold lead-in joins
+ * the paragraph after it); Resolved Issues gives each issue's bold title and the CVEs of the patch tables. Known
+ * issues, build details and download tables are left out.
+ */
+export function broadcomTechdocs(html: string): string {
+  const $ = cheerio.load(html);
+  const text = (el: Parameters<typeof $>[0]) => $(el).text().replace(/\s+/g, ' ').trim();
+  // Sets: a page that covers a full and a security-only image repeats their common fixes.
+  const news = new Set<string>();
+  const fixes = new Set<string>();
+  const cves = new Set<string>();
+  let part: 'new' | 'resolved' | undefined;
+  let lead: string | undefined;
+  $('section.section').each((_, section) => {
+    const top = $(section).children().find('h2.title:not([data-outputclass])').first();
+    const heading = top.length > 0 ? top : $(section).find('> h2.title:not([data-outputclass])').first();
+    if (heading.length > 0) {
+      const title = text(heading);
+      part = /^what.s new/i.test(title) ? 'new' : /^resolved issues/i.test(title) ? 'resolved' : undefined;
+      lead = undefined;
+    }
+    if (part === 'new') {
+      $(section)
+        .find('li')
+        .each((__, li) => {
+          if ($(li).find('li').length === 0) news.add(text(li));
+        });
+      $(section)
+        .find('div.p')
+        .each((__, p) => {
+          if ($(p).closest('li, table').length > 0 || $(p).find('div.p').length > 0) return;
+          const line = text(p);
+          // Pointers to other pages are not changes.
+          if (!line || /^(This release delivers fixes as described|For more information,? see)\b/i.test(line))
+            return;
+          const bold = text($(p).find('b').first());
+          if (bold && bold === line) {
+            lead = line;
+            return;
+          }
+          news.add(lead ? `${lead.replace(/:$/, '')}: ${line}` : line);
+          lead = undefined;
+        });
+    } else if (part === 'resolved') {
+      $(section)
+        .find('tr')
+        .each((__, tr) => {
+          const cells = $(tr).find('td');
+          if (/^CVE numbers$/i.test(text(cells.first())))
+            for (const id of text(cells.last()).match(/CVE-\d{4}-\d{4,}/g) ?? []) cves.add(id);
+        });
+      $(section)
+        .find('div.p')
+        .each((__, p) => {
+          if ($(p).closest('table').length > 0 || $(p).find('div.p').length > 0) return;
+          const line = text(p);
+          const bold = text($(p).find('b').first());
+          // An issue's title is a paragraph that is bold from start to end; its description follows.
+          if (line.length >= 25 && bold === line && !line.endsWith(':')) fixes.add(line);
+        });
+    }
+  });
+  const parts: string[] = [];
+  if (news.size > 0) parts.push("### What's New", ...[...news].map((line) => `- ${line}`));
+  if (cves.size > 0) parts.push('', '### Security updates', `- Resolves ${[...cves].join(', ')}`);
+  if (fixes.size > 0) parts.push('', '### Bug fixes', ...[...fixes].map((line) => `- ${line}`));
+  return parts.join('\n').trim();
 }
 
 /**

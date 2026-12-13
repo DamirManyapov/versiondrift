@@ -24,18 +24,25 @@ sources:
     - type: html
       url: https://techdocs.broadcom.com/us/en/vmware-cis/vsphere/vsphere/8-0/release-notes/vcenter-server-update-and-patch-release-notes.html
       select: { item: 'a.link[href*="vcenter-server-update-and-patch-release-notes/"]' }
-      follow: { title: div.p, date: div.p }
+      follow: { title: div.p, date: div.p, perRun: 40 }
       versionRegex: 'VMware-vCenter-Server-Appliance-(\d+\.\d+\.\d+\.\d+)-\d+'
       dateFormat: D MMM YYYY
     - type: html
       url: https://techdocs.broadcom.com/us/en/vmware-cis/vsphere/vsphere/7-0/release-notes/vcenter-server-update-and-patch-release-notes.html
       select: { item: 'a.link[href*="vcenter-server-update-and-patch-release-notes/"]' }
-      follow: { title: div.p, date: div.p }
+      follow: { title: div.p, date: div.p, perRun: 40 }
       versionRegex: 'VMware-vCenter-Server-Appliance-(\d+\.\d+\.\d+\.\d+)-\d+'
       dateFormat: D MMM YYYY
     # 9.x notes are spread over the VCF documentation; endoflife.date names the newest release of each branch in the
     # appliance's own form (9.1.2.0). Its names for 7.0 and 8.0 ("8.0 U3m") are dropped by tagFilter.
     - { type: endoflife, product: vcenter }
+  releasesExtra:
+    # What's New and Resolved Issues from the release's own page (7.0 and 8.0; the 9.x pages are laid out differently).
+    - type: notes
+      url: '{url}'
+      urlRegex: '^https://techdocs\.broadcom\.com/us/en/vmware-cis/vsphere/vsphere/[78]-0/release-notes/vcenter-server-update-and-patch-release-notes/'
+      dialect: broadcom-techdocs
+      perRun: 40
   security:
     - { type: nvd, cpe: "cpe:2.3:a:vmware:vcenter_server" }
   eol: { type: endoflife, product: vcenter }

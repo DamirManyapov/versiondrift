@@ -98,6 +98,58 @@ describe('notes from a page that lags behind the releases', () => {
     expect(second.product.releases[0]?.items.map((i) => i.text)).toEqual(['Added dark mode']);
   });
 
+  it("keeps a vendor's link when another site names the release, and reads notes from the published link", async () => {
+    const sources = (extra: object[]) => ({
+      id: 'twosites',
+      name: 'Two sites',
+      category: 'other',
+      versionScheme: 'semver',
+      sources: {
+        releases: { type: 'html', url: 'https://tracker.test/history', select: { item: 'h2' } },
+        ...(extra.length > 0 && { releasesExtra: extra }),
+      },
+      maintainers: ['@someone'],
+    });
+    const pages: Record<string, string> = {
+      'https://tracker.test/history': '<h2 id="r2">1.1.0</h2><h2 id="r1">1.0.0</h2>',
+      'https://vendor.test/notes/1.0.0': '<main><ul><li>Fixed a crash</li></ul></main>',
+    };
+    const fetched: string[] = [];
+    const ctx = {
+      fetcher: createFetcher({
+        fetch: (url) => {
+          fetched.push(url);
+          return Promise.resolve(new Response(pages[url] ?? '', { status: url in pages ? 200 : 404 }));
+        },
+        sleep: () => Promise.resolve(),
+      }),
+      log: { info() {}, warn() {} },
+      now: new Date('2026-09-26T00:00:00Z'),
+      kev: new Set<string>(),
+    };
+    const first = await collectProduct(Module.parse(sources([])), undefined, ctx);
+    if (!first.ok) throw new Error(first.error);
+    // The feed links 1.0.0 to the vendor's notes (an earlier source gave that link).
+    const published: FeedProduct = {
+      ...first.product,
+      releases: first.product.releases.map((r) =>
+        r.version === '1.0.0' ? { ...r, url: 'https://vendor.test/notes/1.0.0' } : r,
+      ),
+    };
+    const withNotes = Module.parse(
+      sources([{ type: 'notes', url: '{url}', select: 'main', urlRegex: '^https://vendor\\.test/' }]),
+    );
+    fetched.length = 0;
+    const second = await collectProduct(withNotes, published, ctx);
+    if (!second.ok) throw new Error(second.error);
+    expect(second.product.releases.map((r) => [r.version, r.url, r.items.map((i) => i.text)])).toEqual([
+      ['1.1.0', 'https://tracker.test/history#r2', []],
+      ['1.0.0', 'https://vendor.test/notes/1.0.0', ['Fixed a crash']],
+    ]);
+    // 1.1.0's link does not match urlRegex: no request for its notes.
+    expect(fetched).toEqual(['https://tracker.test/history', 'https://vendor.test/notes/1.0.0']);
+  });
+
   it('recomputes published releases only in a rebuild, which keeps when they were first seen', async () => {
     const first = await collectProduct(
       lagging,

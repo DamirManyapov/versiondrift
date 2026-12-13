@@ -108,7 +108,7 @@ maintainers: ["@github-handle"]  # who to ping when the module breaks
 | `kev` | CISA KEV catalog (global, not per module) | — | "known exploited" flag by CVE id |
 | `manual` | products with no machine-readable source | `file: products/<id>.releases.yaml` | releases maintained by hand |
 | `pointer` | an update server's "newest version" file | `url`, `versionRegex?`, `epoch?` (a Unix time after the version dates the release) | the current version, one a day |
-| `notes` | releasesExtra only: notes per version | `url` with `{version}` (or its first four numbers `{major}`, `{minor}`, `{patch}`, `{build}`: `…/mysql/{major}.{minor}/en/news-{major}-{minor}-{patch}.html`), or `{url}` (the release's own link); `select?` (CSS selector for the part of an HTML page that holds the notes, `#docContent`; self-links `§ ¶ #` dropped; its opening dates an undated release); `format?` (`text` default); `dialect?` (`debian-announcement`: the bug-fix and security tables of a point release announcement; `microsoft-kb`: a Windows update's KB article); `override?` (replace notes the primary source already has, e.g. an RSS summary); `perRun?` (fetches per run, default 200, for sites that throttle) | notes (and the first line's date) for releases being classified |
+| `notes` | releasesExtra only: notes per version | `url` with `{version}` (or its first four numbers `{major}`, `{minor}`, `{patch}`, `{build}`: `…/mysql/{major}.{minor}/en/news-{major}-{minor}-{patch}.html`), or `{url}` (the release's own link: the one the feed publishes, else the one a source just gave); `urlRegex?` (with `{url}`: only releases whose link matches); `select?` (CSS selector for the part of an HTML page that holds the notes, `#docContent`; self-links `§ ¶ #` dropped; its opening dates an undated release); `format?` (`text` default); `dialect?` (`debian-announcement`: the bug-fix and security tables of a point release announcement; `microsoft-kb`: a Windows update's KB article; `broadcom-techdocs`: a vSphere 7.0/8.0 release notes page — What's New, the CVEs of the patch tables and the titles of resolved issues, without known issues); `override?` (replace notes the primary source already has, e.g. an RSS summary); `perRun?` (fetches per run, default 200, for sites that throttle) | notes (and the first line's date) for releases being classified |
 | `apt` | versions of a package in an APT repository | `url` (the `Packages` index), `package`, `versionRegex?` (e.g. drop the Debian revision `-1`) | versions (no dates or notes) |
 | `debian-changelog` | a package's `debian/changelog` | `url`, `versionRegex?` | notes (Markdown bullets) and the signature line's date per version |
 | `changelog` | a changelog file in a vendor's own layout | `url`, `dialect` (`zabbix`) | notes per version (Zabbix: one ChangeLog per release branch; a final release gathers the notes of its alpha, beta and rc versions, where Zabbix lists the changes) |
@@ -188,15 +188,20 @@ Debian takes its point releases from the yearly news archives (`www.debian.org/N
 `chronicles.debian.org/www/News/<year>/`; a new year needs its line) and its notes from each announcement: one line
 listing the included security advisories, then a bug fix per package.
 
-VMware ESXi comes from the ESXi Patch Tracker (esxi-patches.v-front.de, one page per branch, built from Broadcom's
-depot): an `html` source with `section: true` per page, the dated paragraph being the item and the image profile
-name the title (`ESXi-8.0U3m-25926933-standard`). ESXi patches share a version (8.0.3 from Update 3 to 3m), so an
-ESXi release is the version plus its build: `8.0.3-25926933`; security-only images (`8.0U3sm`) are not releases.
+VMware ESXi has two sources that name the same releases. Broadcom TechDocs comes first (7.0 and 8.0, `follow` as
+for vCenter below; the page opens with "VMware ESXi 8.0 Update 3m | 19 NOV 2026 | Build 25926933") and gives a new
+release its link. The ESXi Patch Tracker (esxi-patches.v-front.de, one page per branch, built from Broadcom's
+depot) covers 9.x and keeps the module working if TechDocs stops answering: an `html` source with `section: true`
+per page, the dated paragraph being the item and the image profile name the title
+(`ESXi-8.0U3m-25926933-standard`). ESXi patches share a version (8.0.3 from Update 3 to 3m), so an ESXi release is
+the version plus its build: `8.0.3-25926933`; security-only images (`8.0U3sm`) are not releases.
 vCenter's own `8.0.3.01200` is unique. For 7.0 and 8.0 it is read from Broadcom TechDocs with `follow`: the index of
 update and patch release notes, then each new release's page, which names the appliance version in its download
 file (`VMware-vCenter-Server-Appliance-8.0.3.01200-25934264-patch-FP.iso`). 9.x comes from endoflife.date (the
 newest release per branch), with a `tagFilter` that drops its names for the older branches ("8.0 U3m").
-Broadcom's build number tables (KB 316595, KB 326316) moved behind a single-page app in December 2026.
+Both products take their notes from the release's TechDocs page (`notes` with `url: '{url}'`, `urlRegex` for the
+7.0 and 8.0 pages, `dialect: broadcom-techdocs`). Broadcom's build number tables (KB 316595, KB 326316) moved behind
+a single-page app in December 2026.
 
 Windows Server comes from Microsoft's release history (learn.microsoft.com, a table per LTSC version): the monthly
 security updates (B), out-of-band fixes and the first release, without the optional previews and the hotpatch

@@ -639,12 +639,19 @@
               ]
             },
             "dialect": {
-              "description": "Page layout to turn into notes: debian-announcement = the point release tables; microsoft-kb = a Windows update's KB article.",
+              "description": "Page layout to turn into notes: debian-announcement = the point release tables; microsoft-kb = a Windows update's KB article; broadcom-techdocs = a vSphere 7.0/8.0 release notes page (What's New, Resolved Issues).",
               "type": "string",
               "enum": [
                 "debian-announcement",
-                "microsoft-kb"
+                "microsoft-kb",
+                "broadcom-techdocs"
               ]
+            },
+            "urlRegex": {
+              "type": "string",
+              "minLength": 1,
+              "format": "regex",
+              "description": "With url `{url}`: only releases whose link matches get notes from it."
             },
             "select": {
               "description": "CSS selector for the part of an HTML page that holds the notes (#docContent); its opening names the date if the release has none.",

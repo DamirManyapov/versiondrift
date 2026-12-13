@@ -230,10 +230,11 @@ const NotesSource = z.strictObject({
         'e.g. https://upgrade.mikrotik.com/routeros/{version}/CHANGELOG, …/relnotes/mysql/{major}.{minor}/en/news-{major}-{minor}-{patch}.html, or {url}',
     }),
   format: z.enum(['text', 'markdown', 'html']).optional().meta({ description: 'Default: text' }),
-  dialect: z.enum(['debian-announcement', 'microsoft-kb']).optional().meta({
+  dialect: z.enum(['debian-announcement', 'microsoft-kb', 'broadcom-techdocs']).optional().meta({
     description:
-      "Page layout to turn into notes: debian-announcement = the point release tables; microsoft-kb = a Windows update's KB article.",
+      "Page layout to turn into notes: debian-announcement = the point release tables; microsoft-kb = a Windows update's KB article; broadcom-techdocs = a vSphere 7.0/8.0 release notes page (What's New, Resolved Issues).",
   }),
+  urlRegex: regex('With url `{url}`: only releases whose link matches get notes from it.').optional(),
   select: nonEmpty.optional().meta({
     description:
       'CSS selector for the part of an HTML page that holds the notes (#docContent); its opening names the date if the release has none.',

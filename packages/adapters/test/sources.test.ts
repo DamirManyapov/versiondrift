@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  broadcomTechdocs,
   changelogSections,
   createFetcher,
   debianAnnouncement,
@@ -768,6 +769,61 @@ describe('html: sections', () => {
     const [first] = parseHtmlReleases(page, { ...source, select: { item, title, date, section } });
     expect(first?.notes?.body).toContain('esx-base');
     expect(first?.notes?.body).not.toContain('2025-01-10');
+  });
+});
+
+describe('broadcomTechdocs', () => {
+  const p = (inner: string) => `<div class="p"><div style="display: inline;">${inner}</div></div>`;
+  const section = (inner: string) =>
+    `<section class="section"><div style="display: inline;">${inner}</div></section>`;
+  const h2 = (title: string, sub = false) =>
+    `<h2 ${sub ? 'data-outputclass="bc-h3" ' : ''}class="title"><div style="display: inline;">${title}</div></h2>`;
+  const b = (text: string) => `<b class="ph b"><div style="display: inline;">${text}</div></b>`;
+  const page = [
+    section(h2('Introduction') + p('VMware ESXi 8.0 Update 3m | 19 NOV 2026 | Build 25926933')),
+    section(
+      h2('What&#39;s New') +
+        p('This release delivers fixes as described in the Resolved Issues section.') +
+        `<ul class="ul"><li class="li">${p(`${b('TZData:')} latest timezone changes.`)}</li></ul>`,
+    ),
+    section(p(b('Capsule PK Update:'))),
+    section(p('Updates the NULL PK during a guest reboot.') + p('For more information, see article 423893.')),
+    section(h2('Build Details')),
+    section(p(b('This paragraph is in build details and long enough'))),
+    section(h2('Resolved Issues')),
+    section(
+      h2('ESXi_8.0.3-0.106.25926933', true) +
+        `<table><tr><td>${p(b('Patch Category'))}</td><td>${p('Bugfix')}</td></tr>
+         <tr><td>${p(b('CVE numbers'))}</td><td>${p('CVE-2026-47876, CVE-2026-47877')}</td></tr></table>`,
+    ),
+    section(p(b('Virtual machines might fail after NUMA migration'))),
+    section(p('In rare cases a race condition causes the failure.')),
+    section(p('This issue is resolved in this release.')),
+    section(h2('ESXi_8.0.3-0.104.25926924', true)),
+    section(p(b('Virtual machines might fail after NUMA migration'))),
+    section(p(b('This patch resolves the following issue:'))),
+    section(h2('Known Issues')),
+    section(p(b('A known issue that must not be listed as fixed'))),
+  ].join('');
+
+  it("turns a release notes page into What's New, security and bug fix bullets", () => {
+    expect(broadcomTechdocs(page)).toBe(
+      [
+        "### What's New",
+        '- TZData: latest timezone changes.',
+        '- Capsule PK Update: Updates the NULL PK during a guest reboot.',
+        '',
+        '### Security updates',
+        '- Resolves CVE-2026-47876, CVE-2026-47877',
+        '',
+        '### Bug fixes',
+        '- Virtual machines might fail after NUMA migration',
+      ].join('\n'),
+    );
+  });
+
+  it('is empty for a page without those sections', () => {
+    expect(broadcomTechdocs('<main><h1>Archive</h1></main>')).toBe('');
   });
 });
 

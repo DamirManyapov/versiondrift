@@ -344,8 +344,12 @@ export async function collectProduct(
     const limit = extra.perRun ?? NOTES_PER_RUN;
     const fresh: [string, Candidate][] = [];
     const again: [string, Candidate][] = [];
+    const urlRegex = extra.urlRegex ? new RegExp(extra.urlRegex) : undefined;
+    // "{url}" reads the release's own page: the link the feed already publishes, else the one a source just gave.
+    const linkOf = (key: string, c: Candidate) => merged.get(key)?.url ?? c.raw.url;
     for (const [key, c] of candidates) {
       if (!extra.override && hasContent(c.raw.notes)) continue;
+      if (urlRegex && !urlRegex.test(linkOf(key, c) ?? '')) continue;
       const known = merged.get(key);
       if (!known) fresh.push([key, c]);
       else if (reclassify || known.items.length === 0) again.push([key, c]);
@@ -363,7 +367,7 @@ export async function collectProduct(
         continue;
       }
       try {
-        const found = await fetchNotes(extra, c.raw.version, adapterCtx, c.raw.url);
+        const found = await fetchNotes(extra, c.raw.version, adapterCtx, linkOf(key, c));
         if (found)
           c.raw = { ...c.raw, notes: found.notes, ...(!c.raw.date && found.date && { date: found.date }) };
       } catch (error) {

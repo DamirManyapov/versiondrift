@@ -19,6 +19,24 @@ tracks:
   - { id: "7.0", match: '^7\.0[.-]' }
 sources:
   releases:
+    # Two sources name the same releases; the first one gives a new release its link, the other keeps the module
+    # working when one of them stops answering.
+    # Broadcom TechDocs, 7.0 and 8.0: the index links a release notes page per update or patch, which opens with
+    # "VMware ESXi 8.0 Update 3m | 19 NOV 2026 | Build 25926933". Only pages the feed does not link yet are read.
+    - type: html
+      url: https://techdocs.broadcom.com/us/en/vmware-cis/vsphere/vsphere/8-0/release-notes/esxi-update-and-patch-release-notes.html
+      select: { item: 'a.link[href*="esxi-update-and-patch-release-notes/"]' }
+      follow: { title: div.p, date: div.p }
+      versionRegex: '^VMware ESXi (\d+\.\d+)(?: Update (\d))?[a-z]? \| .*Build (\d{7,9})'
+      versionFormat: '$1.${2:-0}-$3'
+      dateFormat: D MMM YYYY
+    - type: html
+      url: https://techdocs.broadcom.com/us/en/vmware-cis/vsphere/vsphere/7-0/release-notes/esxi-update-and-patch-release-notes.html
+      select: { item: 'a.link[href*="esxi-update-and-patch-release-notes/"]' }
+      follow: { title: div.p, date: div.p }
+      versionRegex: '^VMware ESXi (\d+\.\d+)(?: Update (\d))?[a-z]? \| .*Build (\d{7,9})'
+      versionFormat: '$1.${2:-0}-$3'
+      dateFormat: D MMM YYYY
     # ESXi Patch Tracker (v-front.de), one page per branch, built from Broadcom's depot: a dated paragraph per patch
     # day, then "Imageprofile ESXi-8.0U3m-25926933-standard (Build 25926933)" and the same for the security-only
     # image ("8.0U3sm"), which is not a release here. Broadcom's own build table (KB 316595) moved behind a
@@ -49,6 +67,13 @@ sources:
         { item: 'p:has(> b > a[name])', title: 'a[href^="javascript:update"]', date: 'a[name]', body: script, section: true }
       versionRegex: '^ESXi-([78]\.\d+)(?:\.0|U(\d))?[a-z]?-(\d{7,9})-standard$'
       versionFormat: '$1.${2:-0}-$3'
+  releasesExtra:
+    # What's New and Resolved Issues from the release's own page (7.0 and 8.0; the 9.x pages are laid out differently).
+    - type: notes
+      url: '{url}'
+      urlRegex: '^https://techdocs\.broadcom\.com/us/en/vmware-cis/vsphere/vsphere/[78]-0/release-notes/esxi-update-and-patch-release-notes/'
+      dialect: broadcom-techdocs
+      perRun: 10
   security:
     - { type: nvd, cpe: "cpe:2.3:o:vmware:esxi" }
   eol: { type: endoflife, product: esxi }
