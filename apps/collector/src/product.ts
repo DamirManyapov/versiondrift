@@ -97,6 +97,14 @@ function normalize(
   return out;
 }
 
+function hostOf(url: string): string | undefined {
+  try {
+    return new URL(url).host;
+  } catch {
+    return undefined;
+  }
+}
+
 function isInBranch(version: string, branch: string): boolean {
   return version === branch || version.startsWith(`${branch}.`) || version.startsWith(`${branch}-`);
 }
@@ -383,7 +391,9 @@ export async function collectProduct(
       if (reclassify ? !pending.has(key) : known.items.length === 0 && hasContent(c.raw.notes)) {
         const fresh = toRelease(tracked, c, now).release;
         next.items = fresh.items;
-        next.url = fresh.url;
+        // A published link is replaced by the source's current one, but not by a link to another site: a second
+        // source that also names the release (a patch tracker) must not take over the vendor's release notes.
+        if (!known.url || !fresh.url || hostOf(known.url) === hostOf(fresh.url)) next.url = fresh.url;
         if (fresh.moreItems === undefined) delete next.moreItems;
         else next.moreItems = fresh.moreItems;
       }
