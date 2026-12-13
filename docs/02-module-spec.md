@@ -96,7 +96,7 @@ maintainers: ["@github-handle"]  # who to ping when the module breaks
 | `gitlab` | GitLab releases (tags with `useTags: true`) | `host?` (default gitlab.com), `project` (`gitlab-org/gitlab-foss`), `useTags?`, `versionRegex?` | releases + notes; tags: versions + dates |
 | `gitea` | Gitea/Forgejo/Codeberg | `host` (`codeberg.org`), `repo`, `versionRegex?` | releases + notes |
 | `rss` | RSS/Atom feeds | `url`, `versionFrom: title\|link`, `versionRegex` | releases (+ notes from entry body) |
-| `html` | changelog pages without a feed | `url`, `select: { item, title, body, date?, section? }`, `versionRegex`, `versionFormat?` (build the version from several groups: `'$1-$2'`; `${2:-0}` is group 2, or `0` when it is empty), `dateFormat?` | releases + notes; without a `date` selector the date comes from the title, the start of the body, or the item's link (`./20260912` with `dateFormat: YYYYMMDD`) |
+| `html` | changelog pages without a feed | `url`, `select: { item, title, body, date?, section? }`, `follow?: { title, date?, perRun? }`, `versionRegex`, `versionFormat?` (build the version from several groups: `'$1-$2'`; `${2:-0}` is group 2, or `0` when it is empty), `dateFormat?` | releases + notes; without a `date` selector the date comes from the title, the start of the body, or the item's link (`./20260912` with `dateFormat: YYYYMMDD`) |
 | `dockerhub` | image tags | `repo` (`analogic/poste.io`), `tagRegex?`, `versionRegex?` | versions + push dates (no notes) |
 | `endoflife` | lifecycle, or releases | `product` (endoflife.date slug), `cycles?` (cycle → the version prefix it covers when versions don't start with the cycle name: Windows Server `{ "2022": "20348" }`; other cycles are left out) | branches, EOL dates, LTS flags; as `releases`: the latest release of every cycle (OS and appliances without usable notes; history grows run by run) |
 | `osv` | OSV.dev advisories | `ecosystem`, `package` | advisories with affected ranges |
@@ -137,6 +137,10 @@ With `section: true` any item owns its following siblings the same way, and `tit
 in them as well; when several elements match `title`, the first one that holds a version is the release (a patch
 tracker that lists a full and a security-only image under one dated paragraph). A link that is a script
 (`javascript:…`) is not a release link; the item's `id`, or an anchor's `name`, makes the link instead.
+With `follow` the page is an index: each item links to the page of one release, and that page is where the version
+and the date are — the first element matching `follow.title` whose text holds a version (`versionRegex`), the first
+matching `follow.date` that holds a date (`dateFormat`). Only pages the feed does not link yet are fetched, at most
+`perRun` (default 20) a run, so a daily run costs the index plus the pages of new releases.
 An item that only wraps a heading (`<div class="heading-wrapper"><h2>9.5.4</h2></div>`, select it with
 `div.heading-wrapper:has(> h2)`) behaves like the heading. If the title has no date, the start of the body is searched
 too ("Released 05. August 2026"). Sibling combinators like `h2 ~ *` don't work (selectors are relative to the item). An `item` selector that
@@ -188,10 +192,11 @@ VMware ESXi comes from the ESXi Patch Tracker (esxi-patches.v-front.de, one page
 depot): an `html` source with `section: true` per page, the dated paragraph being the item and the image profile
 name the title (`ESXi-8.0U3m-25926933-standard`). ESXi patches share a version (8.0.3 from Update 3 to 3m), so an
 ESXi release is the version plus its build: `8.0.3-25926933`; security-only images (`8.0U3sm`) are not releases.
-vCenter's own `8.0.3.01000` is unique; it was read from Broadcom's build number table (KB 326316, an `html` item `tr`
-reads as its cells joined by `" | "`). Broadcom moved its knowledge base behind a single-page app in December 2026
-and its TechDocs release notes refuse bot user agents (403), so vCenter has no working release source at the moment
-and releases from Broadcom carry a link but no notes.
+vCenter's own `8.0.3.01200` is unique. For 7.0 and 8.0 it is read from Broadcom TechDocs with `follow`: the index of
+update and patch release notes, then each new release's page, which names the appliance version in its download
+file (`VMware-vCenter-Server-Appliance-8.0.3.01200-25934264-patch-FP.iso`). 9.x comes from endoflife.date (the
+newest release per branch), with a `tagFilter` that drops its names for the older branches ("8.0 U3m").
+Broadcom's build number tables (KB 316595, KB 326316) moved behind a single-page app in December 2026.
 
 Windows Server comes from Microsoft's release history (learn.microsoft.com, a table per LTSC version): the monthly
 security updates (B), out-of-band fixes and the first release, without the optional previews and the hotpatch

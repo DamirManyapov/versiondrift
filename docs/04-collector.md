@@ -52,10 +52,12 @@ Failure policy: a module whose collection fails keeps its previous data with `st
 
 Adapters never call `fetch` directly; they get a `Fetcher` in their context:
 
-- User-Agent `VersionDriftBot/1.0 (+https://versiondrift.dev/bot)`; per-host auth headers (GitHub token) that are never
+- User-Agent `VersionDrift-collector/1.0 (+https://versiondrift.dev)` — the project's name and where to find it, never a
+  browser's. It does not carry the word "bot": some vendors' firewalls refuse any such agent, robots.txt included
+  (techdocs.broadcom.com), while their robots.txt allows crawling. Per-host auth headers (GitHub token) that are never
   logged or recorded.
 - Per-host pacing: requests to one host are serialized with a minimum gap between starts (default 500 ms,
-  `api.github.com` 100 ms); different hosts run in parallel.
+  `api.github.com` 100 ms, `techdocs.broadcom.com` 10 s as its robots.txt asks); different hosts run in parallel.
 - Retries (3) with exponential backoff for network errors, 429 and 5xx; `Retry-After` and GitHub's
   `x-ratelimit-reset` are honoured when the wait is ≤ 60 s, otherwise the request fails (no hour-long sleeps).
 - Timeout 30 s per attempt.
@@ -71,7 +73,7 @@ Adapters never call `fetch` directly; they get a `Fetcher` in their context:
   GraphQL `refs(refPrefix: "refs/tags/", orderBy: TAG_COMMIT_DATE)`, 100 tags with tagger/commit dates per request
   (needs a token). `notesFrom: changelogFile` → `GET /repos/{repo}/contents/{path}` (raw), split by version headings.
   Many projects (Grafana, Elastic) put notes in the release body as Markdown → parse headings into sections.
-- **html**: fetch with a descriptive User-Agent (`VersionDriftBot/1.0 (+https://versiondrift.dev/bot)`), parse
+- **html**: fetch with a descriptive User-Agent (`VersionDrift-collector/1.0 (+https://versiondrift.dev)`), parse
   with `cheerio`, extract items per `select`. Respect robots.txt. Store a normalized HTML fingerprint to detect
   layout changes (selector yields 0 items → failure, not "no releases").
 - **dockerhub** (verified 2026-09): `GET https://hub.docker.com/v2/repositories/{repo}/tags?page_size=100&ordering=last_updated`

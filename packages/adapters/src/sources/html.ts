@@ -106,9 +106,75 @@ export function parseHtmlReleases(html: string, source: HtmlSource): RawRelease[
   return out;
 }
 
-export async function htmlReleases(source: HtmlSource, ctx: AdapterContext): Promise<RawRelease[]> {
-  const { body } = await ctx.fetcher.text(source.url, {
-    headers: { accept: 'text/html,application/xhtml+xml' },
+const ACCEPT = { headers: { accept: 'text/html,application/xhtml+xml' } };
+const FOLLOW_PER_RUN = 20;
+
+/** The release pages an index links to (`follow`), in page order, each once. */
+export function followLinks(html: string, source: HtmlSource): { url: string; title: string }[] {
+  const $ = cheerio.load(html);
+  const items = $(source.select.item);
+  if (items.length === 0) {
+    throw new SourceError(
+      `selector "${source.select.item}" matched nothing on ${source.url}: the page layout may have changed`,
+    );
+  }
+  const seen = new Map<string, string>();
+  items.each((_, node) => {
+    const item = $(node);
+    const href = item.is('a') ? item.attr('href') : item.find('a[href]').first().attr('href');
+    if (!href || /^(javascript|mailto|data):/i.test(href.trim())) return;
+    const url = new URL(href, source.url);
+    url.hash = '';
+    if (!seen.has(url.toString())) seen.set(url.toString(), clean(item.text()));
   });
-  return parseHtmlReleases(body, source);
+  return [...seen].map(([url, title]) => ({ url, title }));
+}
+
+/** Version and date of the one release a followed page describes; undefined when no title holds a version. */
+export function parseFollowedPage(
+  html: string,
+  source: HtmlSource,
+): { version: string; date?: string } | undefined {
+  if (!source.follow) return undefined;
+  const $ = cheerio.load(html);
+  const texts = (selector: string) =>
+    $(selector)
+      .toArray()
+      .map((el) => clean($(el).text()));
+  let version: string | undefined;
+  for (const text of texts(source.follow.title)) {
+    version = extractVersion(text, source.versionRegex, source.versionFormat);
+    if (version) break;
+  }
+  if (!version) return undefined;
+  let date: string | undefined;
+  for (const text of source.follow.date ? texts(source.follow.date) : []) {
+    date = parseDate(text, source.dateFormat);
+    if (date) break;
+  }
+  return { version, ...(date && { date }) };
+}
+
+export async function htmlReleases(source: HtmlSource, ctx: AdapterContext): Promise<RawRelease[]> {
+  const { body } = await ctx.fetcher.text(source.url, ACCEPT);
+  if (!source.follow) return parseHtmlReleases(body, source);
+
+  // An index of release pages: only pages the previous feed does not link yet are read, a few per run.
+  const fresh = followLinks(body, source).filter((link) => !ctx.knownUrls?.has(link.url));
+  const limit = source.follow.perRun ?? FOLLOW_PER_RUN;
+  if (fresh.length > limit)
+    ctx.log.warn(
+      `${source.url}: ${fresh.length} release pages to read, ${limit} this run; the rest follow in later runs`,
+    );
+  const out: RawRelease[] = [];
+  for (const link of fresh.slice(0, limit)) {
+    const page = await ctx.fetcher.text(link.url, ACCEPT);
+    const found = parseFollowedPage(page.body, source);
+    if (!found) {
+      ctx.log.warn(`${link.url}: no version in "${source.follow.title}"`);
+      continue;
+    }
+    out.push({ ...found, title: link.title, url: link.url });
+  }
+  return out;
 }

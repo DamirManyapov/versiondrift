@@ -138,6 +138,22 @@ const HtmlSource = z.strictObject({
       'Builds the version from versionRegex capture groups, e.g. "$1-$2" (version and build); "${2:-0}" is group 2, or 0 when it is empty.',
   }),
   dateFormat: nonEmpty.optional(),
+  follow: z
+    .strictObject({
+      title: nonEmpty.meta({
+        description:
+          'CSS selector on the linked page; the first match whose text holds a version (versionRegex) names the release.',
+      }),
+      date: nonEmpty.optional().meta({ description: 'CSS selector on the linked page for the date.' }),
+      perRun: z.int().min(1).max(200).optional().meta({
+        description: 'Pages fetched per run at most (default 20); the rest follow in later runs.',
+      }),
+    })
+    .optional()
+    .meta({
+      description:
+        'The page is an index: every item links to a page of one release, where version and date are. Pages whose link the feed already has are not fetched again.',
+    }),
 });
 
 const DockerhubSource = z.strictObject({

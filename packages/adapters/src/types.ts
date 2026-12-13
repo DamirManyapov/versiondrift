@@ -47,6 +47,11 @@ export interface AdapterContext {
    * contains one of them, so a daily run costs one request per source.
    */
   knownVersions: ReadonlySet<string>;
+  /**
+   * Release links that are already in the previous feed. A source that reads one page per release (html `follow`)
+   * skips these pages.
+   */
+  knownUrls?: ReadonlySet<string>;
   /** On a first run, releases older than this are not needed (retention window). */
   since?: Date;
   /** The run's time (sources that read a window back from now); defaults to the clock. */

@@ -210,6 +210,7 @@ export async function collectProduct(
     fetcher: ctx.fetcher,
     log: ctx.log,
     knownVersions,
+    knownUrls: new Set(ctx.rebuild ? [] : (previous?.releases ?? []).flatMap((r) => (r.url ? [r.url] : []))),
     since,
     now: ctx.now,
     ...(ctx.readRepoFile && { readRepoFile: ctx.readRepoFile }),

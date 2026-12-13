@@ -485,6 +485,32 @@
             "dateFormat": {
               "type": "string",
               "minLength": 1
+            },
+            "follow": {
+              "description": "The page is an index: every item links to a page of one release, where version and date are. Pages whose link the feed already has are not fetched again.",
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "CSS selector on the linked page; the first match whose text holds a version (versionRegex) names the release."
+                },
+                "date": {
+                  "description": "CSS selector on the linked page for the date.",
+                  "type": "string",
+                  "minLength": 1
+                },
+                "perRun": {
+                  "description": "Pages fetched per run at most (default 20); the rest follow in later runs.",
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 200
+                }
+              },
+              "required": [
+                "title"
+              ],
+              "additionalProperties": false
             }
           },
           "required": [

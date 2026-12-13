@@ -1,10 +1,12 @@
 // The only way adapters touch the network (CLAUDE.md: adapters get an injected fetcher, tests replay fixtures).
-// Adds the bot User-Agent, per-host pacing, retries with backoff, timeouts, per-host auth headers and
+// Adds the collector's User-Agent, per-host pacing, retries with backoff, timeouts, per-host auth headers and
 // conditional requests (ETag / Last-Modified) backed by an HttpCache.
 import type { HttpCache } from './cache.ts';
 import { HostLimiter } from './limiter.ts';
 
-export const USER_AGENT = 'VersionDriftBot/1.0 (+https://versiondrift.dev/bot)';
+// Names the project and where to find it. Without the word "bot": some vendors' firewalls refuse any agent that
+// carries it (techdocs.broadcom.com, robots.txt included) while their robots.txt allows crawling.
+export const USER_AGENT = 'VersionDrift-collector/1.0 (+https://versiondrift.dev)';
 
 /** The subset of global fetch the fetcher needs; tests and fixture replay swap it. */
 export type FetchFn = (url: string, init: RequestInit) => Promise<Response>;
@@ -57,7 +59,12 @@ export interface Fetcher {
 }
 
 // Hosts that block fast clients (support.microsoft.com answers 403 for a while after ~25 requests in 15 s).
-const DEFAULT_INTERVALS: Record<string, number> = { 'api.github.com': 100, 'support.microsoft.com': 5000 };
+// techdocs.broadcom.com: its robots.txt asks for "Crawl-delay: 10".
+const DEFAULT_INTERVALS: Record<string, number> = {
+  'api.github.com': 100,
+  'support.microsoft.com': 5000,
+  'techdocs.broadcom.com': 10_000,
+};
 const KEPT_HEADERS = ['content-type', 'etag', 'last-modified', 'link', 'retry-after', 'date'];
 const MAX_CACHED_BODY = 8 * 1024 * 1024;
 const MAX_RETRY_AFTER_MS = 60_000;

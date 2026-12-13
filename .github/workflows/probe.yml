@@ -16,7 +16,7 @@ jobs:
           URLS: ${{ inputs.urls }}
         run: |
           for url in $URLS; do
-            curl -sSL -m 30 -A 'VersionDriftBot/1.0 (+https://versiondrift.dev/bot)' -o body \
+            curl -sSL -m 30 -A 'VersionDrift-collector/1.0 (+https://versiondrift.dev)' -o body \
               -w "%{http_code} %{size_download} %{content_type} $url\n" "$url" || echo "failed $url"
             if [ -f body ]; then head -c 600 body; echo; rm -f body; fi
             echo ---

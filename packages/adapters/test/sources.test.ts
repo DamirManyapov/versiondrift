@@ -771,6 +771,86 @@ describe('html: sections', () => {
   });
 });
 
+describe('html: follow', () => {
+  const index = `<nav><a class="toc-link" href="/rn/80u3m.html">8.0 Update 3m</a></nav>
+    <main>
+      <a class="link" href="/rn/80u3m.html">VMware vCenter 8.0 Update 3m Release Notes</a>
+      <a class="link" href="/rn/80u3k.html#top">VMware vCenter 8.0 Update 3k Release Notes</a>
+      <a class="link" href="/rn/80u3k.html">VMware vCenter 8.0 Update 3k Release Notes</a>
+      <a class="link" href="/rn/archive.html">Earlier releases</a>
+    </main>`;
+  const releasePage = (name: string, day: string, file: string) =>
+    `<div class="p">${name} | ${day} | ISO Build 25934264</div><table><tr><td><div class="p">${file}</div></td></tr></table>`;
+  const pages: Record<string, string> = {
+    'https://docs.test/rn/index.html': index,
+    'https://docs.test/rn/80u3m.html': releasePage(
+      'VMware vCenter 8.0 Update 3m',
+      '19 NOV 2026',
+      'VMware-vCenter-Server-Appliance-8.0.3.01200-25934264-patch-FP.iso',
+    ),
+    'https://docs.test/rn/80u3k.html': releasePage(
+      'VMware vCenter 8.0 Update 3k',
+      '29 JUL 2026',
+      'VMware-vCenter-Server-Appliance-8.0.3.01000-25600417-patch-FP.iso',
+    ),
+    'https://docs.test/rn/archive.html': '<div class="p">Releases before 2023 are archived.</div>',
+  };
+  const source = {
+    type: 'html',
+    url: 'https://docs.test/rn/index.html',
+    select: { item: 'a.link' },
+    follow: { title: 'div.p', date: 'div.p' },
+    versionRegex: 'Appliance-(\\d+\\.\\d+\\.\\d+\\.\\d+)-\\d+',
+    dateFormat: 'D MMM YYYY',
+  } as const;
+  const run = async (extra: Partial<AdapterContext> = {}, perRun?: number) => {
+    const fetched: string[] = [];
+    const warned: string[] = [];
+    const fetcher = createFetcher({
+      fetch: (url) => {
+        fetched.push(url);
+        return Promise.resolve(new Response(pages[url] ?? '', { status: url in pages ? 200 : 404 }));
+      },
+      sleep: () => Promise.resolve(),
+    });
+    const releases = await fetchReleases(
+      { ...source, follow: { ...source.follow, ...(perRun && { perRun }) } },
+      { fetcher, log: { info() {}, warn: (m) => warned.push(m) }, knownVersions: new Set(), ...extra },
+    );
+    return { releases, fetched: fetched.slice(1), warned };
+  };
+
+  it('reads version and date from each linked page, once per page', async () => {
+    const { releases, fetched, warned } = await run();
+    expect(releases).toEqual([
+      {
+        version: '8.0.3.01200',
+        date: '2026-11-19T00:00:00Z',
+        title: 'VMware vCenter 8.0 Update 3m Release Notes',
+        url: 'https://docs.test/rn/80u3m.html',
+      },
+      {
+        version: '8.0.3.01000',
+        date: '2026-07-29T00:00:00Z',
+        title: 'VMware vCenter 8.0 Update 3k Release Notes',
+        url: 'https://docs.test/rn/80u3k.html',
+      },
+    ]);
+    expect(fetched).toHaveLength(3);
+    expect(warned).toEqual(['https://docs.test/rn/archive.html: no version in "div.p"']);
+  });
+
+  it('skips pages the previous feed already links, and reads at most perRun pages', async () => {
+    const known = await run({ knownUrls: new Set(['https://docs.test/rn/80u3m.html']) });
+    expect(known.releases.map((r) => r.version)).toEqual(['8.0.3.01000']);
+    expect(known.fetched).not.toContain('https://docs.test/rn/80u3m.html');
+
+    const capped = await run({}, 1);
+    expect(capped.releases.map((r) => r.version)).toEqual(['8.0.3.01200']);
+    expect(capped.warned[0]).toMatch(/3 release pages to read, 1 this run/);
+  });
+});
+
 describe('html: wrappers and body dates', () => {
   it('treats an element that only wraps a heading as a heading, and finds the date in the body', () => {
     const page = `<article>

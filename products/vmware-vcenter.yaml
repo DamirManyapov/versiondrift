@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=../schemas/module.schema.json
-# Verified against the live sources on 2026-09-26.
+# Verified against the live sources on 2026-12-13.
 id: vmware-vcenter
 name: VMware vCenter Server
 aliases: [vcenter, vcsa]
@@ -9,6 +9,7 @@ homepage: https://www.vmware.com/products/cloud-infrastructure/vcenter
 description: Central management for ESXi hosts and vSphere clusters.
 # The appliance version (VAMI, "About"): 8.0.3.01000 is 8.0 Update 3k.
 versionScheme: loose
+tagFilter: { include: '^\d+\.\d+(\.\d+)*$' }
 tracks:
   - { id: "9.1", match: '^9\.1(\.|$)' }
   - { id: "9.0", match: '^9\.0(\.|$)' }
@@ -16,12 +17,25 @@ tracks:
   - { id: "7.0", match: '^7\.0(\.|$)' }
 sources:
   releases:
-    # Broadcom KB 326316 "VMware vCenter Server versions and build numbers": one table row per release
-    # ("vCenter Server 8.0 Update 3k | 8.0.3.01000 | 2026-07-29 | 25600417 | …"), linking its release notes.
-    type: html
-    url: https://knowledge.broadcom.com/external/article/326316
-    select: { item: tr, body: script }
-    versionRegex: '(?:^|\| )((?:[7-9]|[1-9]\d)\.\d+(?:\.\d+)*) \| \d{4}-\d{2}-\d{2} \|'
+    # Broadcom TechDocs: the 7.0 and 8.0 indexes link one release notes page per update or patch. The page opens with
+    # "VMware vCenter 8.0 Update 3m | 19 NOV 2026 | ISO Build 25934264" and names the appliance version in its
+    # download file, VMware-vCenter-Server-Appliance-8.0.3.01200-25934264-patch-FP.iso. Only pages the feed does
+    # not link yet are read. (Broadcom's build table, KB 326316, moved behind a single-page app in December 2026.)
+    - type: html
+      url: https://techdocs.broadcom.com/us/en/vmware-cis/vsphere/vsphere/8-0/release-notes/vcenter-server-update-and-patch-release-notes.html
+      select: { item: 'a.link[href*="vcenter-server-update-and-patch-release-notes/"]' }
+      follow: { title: div.p, date: div.p }
+      versionRegex: 'VMware-vCenter-Server-Appliance-(\d+\.\d+\.\d+\.\d+)-\d+'
+      dateFormat: D MMM YYYY
+    - type: html
+      url: https://techdocs.broadcom.com/us/en/vmware-cis/vsphere/vsphere/7-0/release-notes/vcenter-server-update-and-patch-release-notes.html
+      select: { item: 'a.link[href*="vcenter-server-update-and-patch-release-notes/"]' }
+      follow: { title: div.p, date: div.p }
+      versionRegex: 'VMware-vCenter-Server-Appliance-(\d+\.\d+\.\d+\.\d+)-\d+'
+      dateFormat: D MMM YYYY
+    # 9.x notes are spread over the VCF documentation; endoflife.date names the newest release of each branch in the
+    # appliance's own form (9.1.2.0). Its names for 7.0 and 8.0 ("8.0 U3m") are dropped by tagFilter.
+    - { type: endoflife, product: vcenter }
   security:
     - { type: nvd, cpe: "cpe:2.3:a:vmware:vcenter_server" }
   eol: { type: endoflife, product: vcenter }
