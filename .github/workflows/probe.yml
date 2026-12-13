@@ -1,0 +1,23 @@
+# Manual check: does a candidate source answer the collector's user agent from a GitHub runner?
+name: Probe source
+on:
+  workflow_dispatch:
+    inputs:
+      urls:
+        description: Space-separated URLs
+        required: true
+permissions: {}
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch
+        env:
+          URLS: ${{ inputs.urls }}
+        run: |
+          for url in $URLS; do
+            curl -sSL -m 30 -A 'VersionDriftBot/1.0 (+https://versiondrift.dev/bot)' -o body \
+              -w "%{http_code} %{size_download} %{content_type} $url\n" "$url" || echo "failed $url"
+            head -c 600 body 2>/dev/null; echo; echo ---
+            rm -f body
+          done
