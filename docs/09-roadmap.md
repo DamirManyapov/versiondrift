@@ -147,6 +147,26 @@ last detected versions stay.
 - 150+ modules; docs site; public API docs for the feed.
 - Stability: feed format frozen as v1; semver releases of the image.
 
+## S9 — MCP server for agents (ADR-0008)
+
+Independent of S7 and S8; can run as soon as the feed has the status tables (1.5).
+
+**Acceptance:** an agent with only the URL `https://mcp.versiondrift.dev` in its MCP config answers "what do I get
+by upgrading Grafana 11.3.1, Debian 12.9 and RouterOS 7.16" in at most three tool calls, without opening a vendor
+site, and the answer matches the board for the same versions.
+
+- S9-T1 `apps/mcp`: tools `find_product`, `check_stack`, `get_changes`, `get_advisories` as pure functions over a
+  `FeedClient` and `packages/core`; output caps and `truncated`; unit tests over `apps/web/e2e/feed`. Measure CPU
+  per call on the largest products and confirm how the Worker's requests count against the site's daily quota.
+- S9-T2 Remote transport: Worker on `mcp.versiondrift.dev` (Streamable HTTP, stateless), Cache API keyed by content
+  hash, no logging of tool arguments, rate limiting rule, deploy step in `release.yml`.
+- S9-T3 Local transport: `npx @versiondrift/mcp` over stdio with signature verification, `--feed <url|dir>` for a
+  self-hosted mirror or the offline package; npm publish in `release.yml`.
+- S9-T4 Docs: `docs/13-mcp.md` (install lines for Claude Code and other clients, tool reference, privacy note per
+  ADR-0008), a section on the site, a link from the README.
+- S9-T5 Try it on real upgrade plans (the author's Ansible update repositories); turn every "not tracked" into a
+  module or a module request; adjust tool answers to what the agent actually asked for.
+
 ## Later / ideas backlog
 
 - Teams (shared boards, SSO, roles, API keys) — the potential paid tier.
