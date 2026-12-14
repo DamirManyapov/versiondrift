@@ -168,5 +168,5 @@ template reads `CurrentBuild` and `UBR` from the registry (`registry.data`, agen
 not list (a preview update, a desktop Windows) gets the status "version not in feed" and no problem.
 
 Zabbix agent: the product is `zabbix` — server, proxy and agents share one version. The advisories counted are those
-of the whole product; most are in the server and the frontend. The feed has the 6.0, 7.0, 7.4 and 8.0 lines; an
-agent of another line (7.2, 6.4: end-of-life) gets the status "version not in feed" and no problem.
+of the whole product; most are in the server and the frontend. An agent of a line that is no longer supported
+(7.2, 6.4) gets the end-of-life problem.

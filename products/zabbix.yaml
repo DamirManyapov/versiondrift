@@ -15,11 +15,25 @@ tagFilter:
 tracks:
   - { id: "8.0", match: '^8\.0\.', label: LTS }
   - { id: "7.4", match: '^7\.4\.' }
+  - { id: "7.2", match: '^7\.2\.' }           # end of life: kept so an agent or proxy still on it gets that verdict
   - { id: "7.0", match: '^7\.0\.', label: LTS }
+  - { id: "6.4", match: '^6\.4\.' }           # end of life, as 7.2
   - { id: "6.0", match: '^6\.0\.', label: LTS }
 releaseNotesUrl: https://www.zabbix.com/rn/rn{version}
 sources:
-  releases: { type: github, repo: zabbix/zabbix, useTags: true }   # a mirror: tags only
+  releases:
+    - { type: github, repo: zabbix/zabbix, useTags: true }   # a mirror: tags only, and only of the lines above 7.2
+    # The end-of-life lines are not in the mirror: their source archives, with dates, are on the download site.
+    - type: html
+      url: https://cdn.zabbix.com/zabbix/sources/oldstable/7.2/
+      select: { item: 'tr:has(a[href$=".tar.gz"])', title: "td.link a", date: "td.date" }
+      versionRegex: '^zabbix-(\d+\.\d+\.\d+)\.tar\.gz$'
+      dateFormat: YYYY-MMM-DD
+    - type: html
+      url: https://cdn.zabbix.com/zabbix/sources/oldstable/6.4/
+      select: { item: 'tr:has(a[href$=".tar.gz"])', title: "td.link a", date: "td.date" }
+      versionRegex: '^zabbix-(\d+\.\d+\.\d+)\.tar\.gz$'
+      dateFormat: YYYY-MMM-DD
   releasesExtra:                 # notes: the ChangeLog of each supported release branch
     - { type: changelog, dialect: zabbix, url: https://raw.githubusercontent.com/zabbix/zabbix/release/8.0/ChangeLog }
     - { type: changelog, dialect: zabbix, url: https://raw.githubusercontent.com/zabbix/zabbix/release/7.4/ChangeLog }
