@@ -77,6 +77,11 @@ configuration, and the item keeps no history (`history: 0`), so the raw value is
 | Info | VersionDrift has no fresh data on the product (its collection is failing) | — |
 | Warning | the feed is older than `{$VD.FEED.STALE}` (2d), or unavailable that long | — |
 
+Trigger names carry the container and the product, not the version: Zabbix fixes a problem's name when it opens, so
+a problem that stays open after an update would go on naming the old version. The version is in the operational
+data (`Version: 8.19.26, …`, the *Checked version* item), which is read when shown; in notifications it is
+`{EVENT.OPDATA}`.
+
 A container held back on purpose (TimescaleDB that the application does not support beyond 2.29 yet): set
 `{$VD.UPDATE.ALERT:"timescaledb"}` and `{$VD.MAJOR.ALERT:"timescaledb"}` to `0` on the host; vulnerabilities and end of
 life still alert. The context is the container name without the leading slash (`timescaledb`, not `/timescaledb`); a

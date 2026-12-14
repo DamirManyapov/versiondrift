@@ -276,6 +276,7 @@ zabbix_export:
                       var out = {
                         generatedAt: Math.floor(Date.parse(table.generatedAt) / 1000),
                         stale: table.stale ? 1 : 0,
+                        version: VERSION,
                         latest: table.latest || '',
                         status: v ? v.status : 'version not in feed',
                         track: v ? v.track : '',
@@ -301,13 +302,13 @@ zabbix_export:
                   value: "{#VD.CONTAINER}"
                 - tag: product
                   value: "{#VD.PRODUCT}"
-            - uuid: ca6d2302bd8b467d869a15ef23a386ef
-              name: "Container {#VD.CONTAINER}: VersionDrift status"
+            - uuid: 60899726ee3e43dc8708335fc6f7c2c8
+              name: "Container {#VD.CONTAINER}: Checked version"
               type: DEPENDENT
-              key: vd.status[{#NAME},{#VD.PRODUCT}]
+              key: vd.checked[{#NAME},{#VD.PRODUCT}]
               history: 30d
               value_type: CHAR
-              description: critical, eol, update or ok as VersionDrift computes it with its default settings (CVSS 7.0); "version not in feed" when the feed has no such stable release of the product (a pre-release, a build of its own, a version newer than the last collection).
+              description: "The version the verdict is on: the installed version at the time of the last check. Triggers show it in their operational data."
               tags: &a2
                 - tag: component
                   value: versiondrift
@@ -315,6 +316,23 @@ zabbix_export:
                   value: "{#VD.CONTAINER}"
                 - tag: product
                   value: "{#VD.PRODUCT}"
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.version
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: vd.status.get[{#NAME},{#VD.PRODUCT}]
+            - uuid: ca6d2302bd8b467d869a15ef23a386ef
+              name: "Container {#VD.CONTAINER}: VersionDrift status"
+              type: DEPENDENT
+              key: vd.status[{#NAME},{#VD.PRODUCT}]
+              history: 30d
+              value_type: CHAR
+              description: critical, eol, update or ok as VersionDrift computes it with its default settings (CVSS 7.0); "version not in feed" when the feed has no such stable release of the product (a pre-release, a build of its own, a version newer than the last collection).
+              tags: *a2
               preprocessing:
                 - type: JSONPATH
                   parameters:
@@ -424,15 +442,6 @@ zabbix_export:
               tags: *a2
               valuemap:
                 name: VersionDrift yes/no
-              trigger_prototypes:
-                - uuid: bf25a54c2b724e4597ae8e9b432f6bfe
-                  expression: last(/VersionDrift/vd.eol[{#NAME},{#VD.PRODUCT}])=1
-                  name: "Container {#VD.CONTAINER}: {#VD.PRODUCT} {#VD.VERSION}: the release branch is end-of-life"
-                  priority: AVERAGE
-                  description: 'The vendor no longer supports the release branch of the installed version: move to a supported one. See the "End of life date" item.'
-                  tags:
-                    - tag: scope
-                      value: security
               preprocessing:
                 - type: JSONPATH
                   parameters:
@@ -668,31 +677,40 @@ zabbix_export:
               master_item:
                 key: vd.status.get[{#NAME},{#VD.PRODUCT}]
           trigger_prototypes:
+            - uuid: bf25a54c2b724e4597ae8e9b432f6bfe
+              expression: last(/VersionDrift/vd.eol[{#NAME},{#VD.PRODUCT}])=1 and length(last(/VersionDrift/vd.checked[{#NAME},{#VD.PRODUCT}]))>0
+              name: "Container {#VD.CONTAINER}: {#VD.PRODUCT}: the release branch is end-of-life"
+              opdata: "Version: {ITEM.LASTVALUE2}"
+              priority: AVERAGE
+              description: 'The vendor no longer supports the release branch of the installed version: move to a supported one. See the "End of life date" item.'
+              tags:
+                - tag: scope
+                  value: security
             - uuid: 70ab4df512134d5fbceb604b121293e6
-              expression: last(/VersionDrift/vd.vulns[{#NAME},{#VD.PRODUCT}])>0 and last(/VersionDrift/vd.cvss.max[{#NAME},{#VD.PRODUCT}])<{$VD.CVSS.HIGH:"{#VD.CONTAINER}"} and last(/VersionDrift/vd.kev[{#NAME},{#VD.PRODUCT}])=0
-              name: "Container {#VD.CONTAINER}: {#VD.PRODUCT} {#VD.VERSION} is affected by known vulnerabilities"
-              opdata: "Advisories: {ITEM.LASTVALUE1}, max CVSS: {ITEM.LASTVALUE2}"
+              expression: last(/VersionDrift/vd.vulns[{#NAME},{#VD.PRODUCT}])>0 and last(/VersionDrift/vd.cvss.max[{#NAME},{#VD.PRODUCT}])<{$VD.CVSS.HIGH:"{#VD.CONTAINER}"} and last(/VersionDrift/vd.kev[{#NAME},{#VD.PRODUCT}])=0 and length(last(/VersionDrift/vd.checked[{#NAME},{#VD.PRODUCT}]))>0
+              name: "Container {#VD.CONTAINER}: {#VD.PRODUCT} is affected by known vulnerabilities"
+              opdata: "Version: {ITEM.LASTVALUE4}, advisories: {ITEM.LASTVALUE1}, max CVSS: {ITEM.LASTVALUE2}"
               priority: WARNING
               description: Advisories below the CVSS threshold affect the installed version. The "Worst advisory" item names the worst one and the release that fixes it.
               dependencies:
-                - name: 'Container {#VD.CONTAINER}: {#VD.PRODUCT} {#VD.VERSION} is affected by a vulnerability with CVSS ≥ {$VD.CVSS.HIGH:"{#VD.CONTAINER}"} or in CISA KEV'
-                  expression: (last(/VersionDrift/vd.cvss.max[{#NAME},{#VD.PRODUCT}])>={$VD.CVSS.HIGH:"{#VD.CONTAINER}"} or last(/VersionDrift/vd.kev[{#NAME},{#VD.PRODUCT}])>0) and length(last(/VersionDrift/vd.worst[{#NAME},{#VD.PRODUCT}]))>0
+                - name: 'Container {#VD.CONTAINER}: {#VD.PRODUCT} is affected by a vulnerability with CVSS ≥ {$VD.CVSS.HIGH:"{#VD.CONTAINER}"} or in CISA KEV'
+                  expression: (last(/VersionDrift/vd.cvss.max[{#NAME},{#VD.PRODUCT}])>={$VD.CVSS.HIGH:"{#VD.CONTAINER}"} or last(/VersionDrift/vd.kev[{#NAME},{#VD.PRODUCT}])>0) and length(last(/VersionDrift/vd.worst[{#NAME},{#VD.PRODUCT}]))>0 and length(last(/VersionDrift/vd.checked[{#NAME},{#VD.PRODUCT}]))>0
               tags:
                 - tag: scope
                   value: security
             - uuid: 7e2ab95b7a394ca2b6500de3f78273c1
-              expression: (last(/VersionDrift/vd.cvss.max[{#NAME},{#VD.PRODUCT}])>={$VD.CVSS.HIGH:"{#VD.CONTAINER}"} or last(/VersionDrift/vd.kev[{#NAME},{#VD.PRODUCT}])>0) and length(last(/VersionDrift/vd.worst[{#NAME},{#VD.PRODUCT}]))>0
-              name: 'Container {#VD.CONTAINER}: {#VD.PRODUCT} {#VD.VERSION} is affected by a vulnerability with CVSS ≥ {$VD.CVSS.HIGH:"{#VD.CONTAINER}"} or in CISA KEV'
-              opdata: "Max CVSS: {ITEM.LASTVALUE1}, KEV: {ITEM.LASTVALUE2}, worst: {ITEM.LASTVALUE3}"
+              expression: (last(/VersionDrift/vd.cvss.max[{#NAME},{#VD.PRODUCT}])>={$VD.CVSS.HIGH:"{#VD.CONTAINER}"} or last(/VersionDrift/vd.kev[{#NAME},{#VD.PRODUCT}])>0) and length(last(/VersionDrift/vd.worst[{#NAME},{#VD.PRODUCT}]))>0 and length(last(/VersionDrift/vd.checked[{#NAME},{#VD.PRODUCT}]))>0
+              name: 'Container {#VD.CONTAINER}: {#VD.PRODUCT} is affected by a vulnerability with CVSS ≥ {$VD.CVSS.HIGH:"{#VD.CONTAINER}"} or in CISA KEV'
+              opdata: "Version: {ITEM.LASTVALUE4}, max CVSS: {ITEM.LASTVALUE1}, KEV: {ITEM.LASTVALUE2}, worst: {ITEM.LASTVALUE3}"
               priority: HIGH
               description: 'An advisory with a CVSS score at or above {$VD.CVSS.HIGH}, or one known to be exploited (CISA KEV), affects the installed version. Update to the release named in "fixed in". The threshold can be set per container: the VD.CVSS.HIGH macro with the container name (no leading slash) as context.'
               tags:
                 - tag: scope
                   value: security
             - uuid: 68b5d998f1f645f08ae18e2ea8f0f8f8
-              expression: last(/VersionDrift/vd.newer[{#NAME},{#VD.PRODUCT}])>0 and {$VD.UPDATE.ALERT:"{#VD.CONTAINER}"}=1 and length(last(/VersionDrift/vd.latest.track[{#NAME},{#VD.PRODUCT}]))>0
-              name: "Container {#VD.CONTAINER}: {#VD.PRODUCT} {#VD.VERSION}: an update is available in its track"
-              opdata: "Newer releases: {ITEM.LASTVALUE1}, latest: {ITEM.LASTVALUE2}"
+              expression: last(/VersionDrift/vd.newer[{#NAME},{#VD.PRODUCT}])>0 and {$VD.UPDATE.ALERT:"{#VD.CONTAINER}"}=1 and length(last(/VersionDrift/vd.latest.track[{#NAME},{#VD.PRODUCT}]))>0 and length(last(/VersionDrift/vd.checked[{#NAME},{#VD.PRODUCT}]))>0
+              name: "Container {#VD.CONTAINER}: {#VD.PRODUCT}: an update is available in its track"
+              opdata: "Version: {ITEM.LASTVALUE3}, newer releases: {ITEM.LASTVALUE1}, latest: {ITEM.LASTVALUE2}"
               priority: INFO
               description: Newer releases exist in the installed version's track. Silence it for one container by setting the VD.UPDATE.ALERT macro with the container name (no leading slash) as context to 0 (vulnerabilities and end of life still alert).
               tags:
@@ -708,9 +726,9 @@ zabbix_export:
                 - tag: scope
                   value: notice
             - uuid: d9a47c2cd08b4445a5ed66b2a70afdf2
-              expression: length(last(/VersionDrift/vd.eol.date[{#NAME},{#VD.PRODUCT}]))>0 and last(/VersionDrift/vd.eol[{#NAME},{#VD.PRODUCT}])=0 and last(/VersionDrift/vd.eol.days[{#NAME},{#VD.PRODUCT}])<{$VD.MAJOR.EOL.LEAD:"{#VD.CONTAINER}"} and length(last(/VersionDrift/vd.latest[{#NAME},{#VD.PRODUCT}]))>0
-              name: "Container {#VD.CONTAINER}: {#VD.PRODUCT} {#VD.VERSION}: its release branch ends support on {ITEM.LASTVALUE1}"
-              opdata: "Days left: {ITEM.LASTVALUE3}, latest: {ITEM.LASTVALUE4}"
+              expression: length(last(/VersionDrift/vd.eol.date[{#NAME},{#VD.PRODUCT}]))>0 and last(/VersionDrift/vd.eol[{#NAME},{#VD.PRODUCT}])=0 and last(/VersionDrift/vd.eol.days[{#NAME},{#VD.PRODUCT}])<{$VD.MAJOR.EOL.LEAD:"{#VD.CONTAINER}"} and length(last(/VersionDrift/vd.latest[{#NAME},{#VD.PRODUCT}]))>0 and length(last(/VersionDrift/vd.checked[{#NAME},{#VD.PRODUCT}]))>0
+              name: "Container {#VD.CONTAINER}: {#VD.PRODUCT}: its release branch ends support on {ITEM.LASTVALUE1}"
+              opdata: "Version: {ITEM.LASTVALUE5}, days left: {ITEM.LASTVALUE3}, latest: {ITEM.LASTVALUE4}"
               priority: WARNING
               description: "The release branch of the installed version reaches end of life within the VD.MAJOR.EOL.LEAD macro (days, default 180): plan the move to a supported line (the latest release is in the operational data). When the date passes, the end-of-life problem (Average) takes over. Set the macro to 0, for one container with its name as context, to silence it."
               tags:

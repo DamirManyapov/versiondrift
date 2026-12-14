@@ -93,7 +93,7 @@ describe('Zabbix template', () => {
       ])
         expect(new Set(keysIn(trigger.expression as string))).toEqual(new Set([item.key]));
     const multi = rules.flatMap((r) => r.trigger_prototypes ?? []);
-    expect(multi.length).toBe(5);
+    expect(multi.length).toBe(6);
     for (const trigger of multi)
       expect(new Set(keysIn(trigger.expression as string)).size).toBeGreaterThan(1);
   });
@@ -235,6 +235,7 @@ describe('status script', () => {
     expect(run(STATUS, JSON.stringify(table), { '{#VD.VERSION}': '2.44.6' })).toEqual({
       generatedAt: Date.parse('2026-12-08T02:00:00Z') / 1000,
       stale: 0,
+      version: '2.44.6',
       latest: '3.4.5',
       status: 'critical',
       track: '2',

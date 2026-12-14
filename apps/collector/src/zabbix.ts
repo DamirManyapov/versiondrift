@@ -134,6 +134,7 @@ function advisory(a) {
 var out = {
   generatedAt: Math.floor(Date.parse(table.generatedAt) / 1000),
   stale: table.stale ? 1 : 0,
+  version: VERSION,
   latest: table.latest || '',
   status: v ? v.status : 'version not in feed',
   track: v ? v.track : '',
@@ -221,7 +222,9 @@ export function zabbixTemplate(images: Images): string {
   const INFO = 'docker.container_info[{#NAME},full]';
   const STATUS = pk('vd.status.get');
   const CONTAINER = 'Container {#VD.CONTAINER}';
-  const PV = '{#VD.PRODUCT} {#VD.VERSION}';
+  // No version in trigger names: Zabbix fixes an event's name when the problem opens, so after an update of the
+  // container a problem that stays open would go on naming the old version. Operational data is read when shown.
+  const P = '{#VD.PRODUCT}';
 
   const containerItems: Obj[] = [
     {
@@ -287,8 +290,11 @@ export function zabbixTemplate(images: Images): string {
       ...extra,
     });
 
-  const HIGH = `${CONTAINER}: ${PV} is affected by a vulnerability with CVSS ≥ {$VD.CVSS.HIGH:"{#VD.CONTAINER}"} or in CISA KEV`;
-  const HIGH_EXPRESSION = `(last(${ref(pk('vd.cvss.max'))})>={$VD.CVSS.HIGH:"{#VD.CONTAINER}"} or last(${ref(pk('vd.kev'))})>0) and length(last(${ref(pk('vd.worst'))}))>0`;
+  const CHECKED = pk('vd.checked');
+  /** Always true (the discovery row exists only with a version): puts the version into the operational data. */
+  const WITH_VERSION = `length(last(${ref(CHECKED)}))>0`;
+  const HIGH = `${CONTAINER}: ${P} is affected by a vulnerability with CVSS ≥ {$VD.CVSS.HIGH:"{#VD.CONTAINER}"} or in CISA KEV`;
+  const HIGH_EXPRESSION = `(last(${ref(pk('vd.cvss.max'))})>={$VD.CVSS.HIGH:"{#VD.CONTAINER}"} or last(${ref(pk('vd.kev'))})>0) and length(last(${ref(pk('vd.worst'))}))>0 and ${WITH_VERSION}`;
 
   const productItems: Obj[] = [
     {
@@ -306,6 +312,13 @@ export function zabbixTemplate(images: Images): string {
       preprocessing: [js(STATUS_SCRIPT)],
       tags: tags(['component', 'raw'], ['container', '{#VD.CONTAINER}'], ['product', '{#VD.PRODUCT}']),
     },
+    s(
+      'vd.checked',
+      'Checked version',
+      'CHAR',
+      '$.version',
+      'The version the verdict is on: the installed version at the time of the last check. Triggers show it in their operational data.',
+    ),
     s(
       'vd.status',
       'VersionDrift status',
@@ -351,17 +364,6 @@ export function zabbixTemplate(images: Images): string {
       "The installed version's release branch is end-of-life.",
       {
         valuemap: { name: YES_NO },
-        trigger_prototypes: [
-          {
-            uuid: zabbixUuid('trigger:eol'),
-            expression: `last(${ref(pk('vd.eol'))})=1`,
-            name: `${CONTAINER}: ${PV}: the release branch is end-of-life`,
-            priority: 'AVERAGE',
-            description:
-              'The vendor no longer supports the release branch of the installed version: move to a supported one. See the "End of life date" item.',
-            tags: tags(['scope', 'security']),
-          },
-        ],
       },
     ),
     s(
@@ -462,13 +464,24 @@ export function zabbixTemplate(images: Images): string {
   ];
 
   const productTriggers: Obj[] = [
+    // With the version item it is a two-item trigger, so it lives in the rule, not in the end-of-life item.
+    {
+      uuid: zabbixUuid('trigger:eol'),
+      expression: `last(${ref(pk('vd.eol'))})=1 and ${WITH_VERSION}`,
+      name: `${CONTAINER}: ${P}: the release branch is end-of-life`,
+      opdata: 'Version: {ITEM.LASTVALUE2}',
+      priority: 'AVERAGE',
+      description:
+        'The vendor no longer supports the release branch of the installed version: move to a supported one. See the "End of life date" item.',
+      tags: tags(['scope', 'security']),
+    },
     {
       uuid: zabbixUuid('trigger:vulns'),
       // The High condition is excluded here too: on the first value Zabbix evaluates both triggers at once, before
       // the dependency can hold this one back.
-      expression: `last(${ref(pk('vd.vulns'))})>0 and last(${ref(pk('vd.cvss.max'))})<{$VD.CVSS.HIGH:"{#VD.CONTAINER}"} and last(${ref(pk('vd.kev'))})=0`,
-      name: `${CONTAINER}: ${PV} is affected by known vulnerabilities`,
-      opdata: 'Advisories: {ITEM.LASTVALUE1}, max CVSS: {ITEM.LASTVALUE2}',
+      expression: `last(${ref(pk('vd.vulns'))})>0 and last(${ref(pk('vd.cvss.max'))})<{$VD.CVSS.HIGH:"{#VD.CONTAINER}"} and last(${ref(pk('vd.kev'))})=0 and ${WITH_VERSION}`,
+      name: `${CONTAINER}: ${P} is affected by known vulnerabilities`,
+      opdata: 'Version: {ITEM.LASTVALUE4}, advisories: {ITEM.LASTVALUE1}, max CVSS: {ITEM.LASTVALUE2}',
       priority: 'WARNING',
       description:
         'Advisories below the CVSS threshold affect the installed version. The "Worst advisory" item names the worst one and the release that fixes it.',
@@ -479,7 +492,8 @@ export function zabbixTemplate(images: Images): string {
       uuid: zabbixUuid('trigger:high'),
       expression: HIGH_EXPRESSION,
       name: HIGH,
-      opdata: 'Max CVSS: {ITEM.LASTVALUE1}, KEV: {ITEM.LASTVALUE2}, worst: {ITEM.LASTVALUE3}',
+      opdata:
+        'Version: {ITEM.LASTVALUE4}, max CVSS: {ITEM.LASTVALUE1}, KEV: {ITEM.LASTVALUE2}, worst: {ITEM.LASTVALUE3}',
       priority: 'HIGH',
       description:
         'An advisory with a CVSS score at or above {$VD.CVSS.HIGH}, or one known to be exploited (CISA KEV), affects the installed version. Update to the release named in "fixed in". The threshold can be set per container: the VD.CVSS.HIGH macro with the container name (no leading slash) as context.',
@@ -487,9 +501,9 @@ export function zabbixTemplate(images: Images): string {
     },
     {
       uuid: zabbixUuid('trigger:update'),
-      expression: `last(${ref(pk('vd.newer'))})>0 and {$VD.UPDATE.ALERT:"{#VD.CONTAINER}"}=1 and length(last(${ref(pk('vd.latest.track'))}))>0`,
-      name: `${CONTAINER}: ${PV}: an update is available in its track`,
-      opdata: 'Newer releases: {ITEM.LASTVALUE1}, latest: {ITEM.LASTVALUE2}',
+      expression: `last(${ref(pk('vd.newer'))})>0 and {$VD.UPDATE.ALERT:"{#VD.CONTAINER}"}=1 and length(last(${ref(pk('vd.latest.track'))}))>0 and ${WITH_VERSION}`,
+      name: `${CONTAINER}: ${P}: an update is available in its track`,
+      opdata: 'Version: {ITEM.LASTVALUE3}, newer releases: {ITEM.LASTVALUE1}, latest: {ITEM.LASTVALUE2}',
       priority: 'INFO',
       description:
         "Newer releases exist in the installed version's track. Silence it for one container by setting the VD.UPDATE.ALERT macro with the container name (no leading slash) as context to 0 (vulnerabilities and end of life still alert).",
@@ -509,9 +523,9 @@ export function zabbixTemplate(images: Images): string {
     {
       uuid: zabbixUuid('trigger:eol-soon'),
       // The date first: without one the days item has no data, and "false and unknown" is false.
-      expression: `length(last(${ref(pk('vd.eol.date'))}))>0 and last(${ref(pk('vd.eol'))})=0 and last(${ref(pk('vd.eol.days'))})<{$VD.MAJOR.EOL.LEAD:"{#VD.CONTAINER}"} and length(last(${ref(pk('vd.latest'))}))>0`,
-      name: `${CONTAINER}: ${PV}: its release branch ends support on {ITEM.LASTVALUE1}`,
-      opdata: 'Days left: {ITEM.LASTVALUE3}, latest: {ITEM.LASTVALUE4}',
+      expression: `length(last(${ref(pk('vd.eol.date'))}))>0 and last(${ref(pk('vd.eol'))})=0 and last(${ref(pk('vd.eol.days'))})<{$VD.MAJOR.EOL.LEAD:"{#VD.CONTAINER}"} and length(last(${ref(pk('vd.latest'))}))>0 and ${WITH_VERSION}`,
+      name: `${CONTAINER}: ${P}: its release branch ends support on {ITEM.LASTVALUE1}`,
+      opdata: 'Version: {ITEM.LASTVALUE5}, days left: {ITEM.LASTVALUE3}, latest: {ITEM.LASTVALUE4}',
       priority: 'WARNING',
       description:
         'The release branch of the installed version reaches end of life within the VD.MAJOR.EOL.LEAD macro (days, default 180): plan the move to a supported line (the latest release is in the operational data). When the date passes, the end-of-life problem (Average) takes over. Set the macro to 0, for one container with its name as context, to silence it.',
