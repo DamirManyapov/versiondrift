@@ -14,7 +14,14 @@ import { generateSigningKey, parseSecret } from './minisign.ts';
 import { publishFeed, pullState, pushState } from './publish.ts';
 import { r2Bucket } from './r2.ts';
 import { COLLECTOR_VERSION, runCollector } from './run.ts';
-import { HOST_PRODUCTS, hostTemplate, hostTemplateFile, zabbixTemplate } from './zabbix.ts';
+import {
+  HOST_PRODUCTS,
+  hostTemplate,
+  hostTemplateFile,
+  SQL_TEMPLATE_FILE,
+  sqlServerTemplate,
+  zabbixTemplate,
+} from './zabbix.ts';
 
 const DEFAULT_FEED = process.env.FEED_URL ?? 'https://feed.versiondrift.dev/';
 const log = { info: (m: string) => console.log(m), warn: (m: string) => console.warn(m) };
@@ -227,6 +234,9 @@ program
       await writeFile(file, hostTemplate(product));
       log.info(file);
     }
+    const sql = path.join(path.dirname(opts.out), SQL_TEMPLATE_FILE);
+    await writeFile(sql, sqlServerTemplate());
+    log.info(sql);
   });
 
 program

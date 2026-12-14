@@ -6,6 +6,7 @@ import {
   HOST_PRODUCTS,
   hostTemplate,
   hostTemplateFile,
+  sqlServerTemplate,
   ZABBIX_PARAMS_LIMIT,
   zabbixTemplate,
 } from '../src/zabbix.ts';
@@ -303,6 +304,58 @@ describe('host templates (software on the host itself)', () => {
     expect(versionOf('debian', '13.2\n')).toBe('13.2');
     expect(versionOf('debian', 'trixie/sid')).toBe('');
     expect(versionOf('zabbix', '7.2.2')).toBe('7.2.2');
+    const pkg =
+      '[{"name":"pve-manager","manager":"dpkg","version":"9.2.20","size":3907584,"arch":"all","buildtime":{"timestamp":0,"value":""}}]';
+    expect(versionOf('proxmox-ve', pkg)).toBe('9.2.20');
+    expect(versionOf('proxmox-ve', '[]')).toBe('');
+  });
+
+  it('discovers SQL Server instances and gives each its verdict under its own name', () => {
+    const sql = (parse(sqlServerTemplate()) as { zabbix_export: { templates: (typeof host)[] } })
+      .zabbix_export.templates[0]!;
+    const [instances, verdict] = sql.discovery_rules;
+    const own = uuidsOf(sql);
+    expect(new Set(own).size).toBe(own.length);
+    const others = new Set(
+      [template, ...HOST_PRODUCTS.map((h) => parse(hostTemplate(h)) as Obj)].flatMap((t) => uuidsOf(t)),
+    );
+    expect(own.filter((u) => others.has(u))).toEqual([]);
+
+    const registry = JSON.stringify([
+      {
+        fullkey: 'HKLM\\…\\SQL',
+        lastsubkey: 'SQL',
+        name: 'MSSQLSERVER',
+        data: 'MSSQL16.MSSQLSERVER',
+        type: 'REG_SZ',
+      },
+      {
+        fullkey: 'HKLM\\…\\SQL',
+        lastsubkey: 'SQL',
+        name: 'REPORTS',
+        data: 'MSSQL15.REPORTS',
+        type: 'REG_SZ',
+      },
+      { name: 'BAD', data: 'x\\..\\y' },
+    ]);
+    expect(run(scriptOf(instances), registry)).toEqual([
+      { '{#VD.INSTANCE}': 'MSSQLSERVER', '{#VD.INSTANCE.ID}': 'MSSQL16.MSSQLSERVER' },
+      { '{#VD.INSTANCE}': 'REPORTS', '{#VD.INSTANCE.ID}': 'MSSQL15.REPORTS' },
+    ]);
+    const level = instances!.item_prototypes[0]!;
+    expect(level.key).toContain('{#VD.INSTANCE.ID}\\Setup","PatchLevel"]');
+    const mapping = run(scriptOf(level), '16.0.4335.5');
+    expect(mapping).toMatchObject({ product: 'microsoft-sql-server', version: '16.0.4335.5' });
+    expect(run(scriptOf(level), '16.0')).toMatchObject({ version: '', source: 'version unknown' });
+    expect(run(scriptOf(verdict), JSON.stringify(mapping))).toEqual([
+      { '{#VD.PRODUCT}': 'microsoft-sql-server', '{#VD.VERSION}': '16.0.4335.5', '{#VD.TARGET}': 'host' },
+    ]);
+    for (const item of verdict!.item_prototypes)
+      expect(item.key).toMatch(/\[\{#VD\.INSTANCE\},\{#VD\.PRODUCT\}\]$/);
+    expect(verdict).toMatchObject({
+      master_item: { key: level.key },
+      parent_discovery_rule: { key: instances!.key },
+    });
   });
 
   it('keeps "new major" quiet by default where tracks are channels', () => {

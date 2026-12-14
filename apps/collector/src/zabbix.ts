@@ -760,7 +760,12 @@ function exportOf(template: Obj): string {
 }
 
 /** The macros of a host template: the container template's names, so one global value serves both. */
-const hostMacros = (product: string, majorAlert: string): Obj[] => [
+const hostMacros = (
+  product: string,
+  majorAlert: string,
+  per = 'product',
+  only = 'for this product only',
+): Obj[] => [
   {
     macro: '{$VD.FEED.URL}',
     value: 'https://feed.versiondrift.dev/v1',
@@ -775,22 +780,22 @@ const hostMacros = (product: string, majorAlert: string): Obj[] => [
   {
     macro: '{$VD.CVSS.HIGH}',
     value: '7',
-    description: `CVSS score from which an affecting advisory raises a High problem (below it: Warning). Per product: {$VD.CVSS.HIGH:"${product}"}.`,
+    description: `CVSS score from which an affecting advisory raises a High problem (below it: Warning). Per ${per}: {$VD.CVSS.HIGH:"${product}"}.`,
   },
   {
     macro: '{$VD.UPDATE.ALERT}',
     value: '1',
-    description: `Set to 0 to silence "update available in its track" ({$VD.UPDATE.ALERT:"${product}"}=0 for this product only).`,
+    description: `Set to 0 to silence "update available in its track" ({$VD.UPDATE.ALERT:"${product}"}=0 ${only}).`,
   },
   {
     macro: '{$VD.MAJOR.ALERT}',
     value: majorAlert,
-    description: `Set to 0 to silence "a new major release is available" ({$VD.MAJOR.ALERT:"${product}"} for this product only). It fires only for branches without a known end of life.`,
+    description: `Set to 0 to silence "a new major release is available" ({$VD.MAJOR.ALERT:"${product}"} ${only}). It fires only for branches without a known end of life.`,
   },
   {
     macro: '{$VD.MAJOR.EOL.LEAD}',
     value: '180',
-    description: `Days before the end of life of the installed branch from which "its release branch ends support" warns. 0 turns it off ({$VD.MAJOR.EOL.LEAD:"${product}"} for this product only).`,
+    description: `Days before the end of life of the installed branch from which "its release branch ends support" warns. 0 turns it off ({$VD.MAJOR.EOL.LEAD:"${product}"} ${only}).`,
   },
   {
     macro: '{$VD.STATUS.INTERVAL}',
@@ -810,6 +815,8 @@ interface OwnItem {
   key: string;
   name: string;
   description: string;
+  /** The value is longer than 255 characters (JSON). */
+  text?: true;
 }
 
 /** Software on the host itself: where its version is in Zabbix, and how to read it. */
@@ -840,6 +847,7 @@ const WINDOWS_BUILD = `registry.data["${WINDOWS_KEY}","CurrentBuild"]`;
 const WINDOWS_UBR = `registry.data["${WINDOWS_KEY}","UBR"]`;
 // Quoted, as the container template does: a different key from a stock or local item on the same file.
 const DEBIAN_VERSION = 'vfs.file.contents["/etc/debian_version"]';
+const PVE_MANAGER = 'system.sw.packages.get["^pve-manager$","dpkg"]';
 
 export const HOST_PRODUCTS: HostProduct[] = [
   {
@@ -899,6 +907,23 @@ export const HOST_PRODUCTS: HostProduct[] = [
     regex: String.raw`^(\d+\.\d+\.\d+)\b`,
     note: 'The verdict is the one on that Zabbix version: its advisories are those of the whole product, most of them in the server and the frontend, not in the agent.',
   },
+  {
+    product: 'proxmox-ve',
+    label: 'Proxmox VE',
+    formula: `last(//${PVE_MANAGER})`,
+    source: 'package pve-manager',
+    own: [
+      {
+        key: PVE_MANAGER,
+        name: 'Proxmox VE: package pve-manager',
+        description:
+          'The installed pve-manager package, as the agent reports it: its version is the Proxmox VE version (pveversion).',
+        text: true,
+      },
+    ],
+    regex: String.raw`"version"\s*:\s*"(?:\d+:)?(\d+\.\d+(?:\.\d+)?)`,
+    note: 'For the Proxmox VE node itself (its own host with a Zabbix agent 6.4 or newer, checked passively), not for the API host of "Proxmox VE by HTTP".',
+  },
 ];
 
 export const hostTemplateName = (h: HostProduct) => `${T} ${h.label}`;
@@ -912,6 +937,42 @@ var out = { product: __PRODUCT__, version: '', source: __SOURCE__ };
 if (m && /^[0-9A-Za-z][0-9A-Za-z.+~:_-]*$/.test(m[1])) out.version = m[1];
 else out.source = 'version unknown';
 return JSON.stringify(out);`;
+
+/** The per-target feed check of the templates that do not have the container template's vd.feed.get. */
+function feedCheck(
+  template: string,
+  key: (base: string) => string,
+  prefix: string,
+  uuid: (name: string) => string,
+): Obj {
+  const GENERATED = key('vd.generated');
+  return {
+    ...dependent(
+      key('vd.status.get'),
+      GENERATED,
+      `${prefix}: VersionDrift data generated at`,
+      'UNSIGNED',
+      '$.generatedAt',
+      "When the product's status table was generated (daily on feed.versiondrift.dev).",
+      { units: 'unixtime', tags: tags(['component', 'versiondrift'], ['product', '{#VD.PRODUCT}']) },
+      uuid,
+    ),
+    preprocessing: [jsonPath('$.generatedAt'), heartbeat('6h')],
+    trigger_prototypes: [
+      {
+        uuid: uuid('trigger:feed'),
+        expression: `fuzzytime(/${template}/${GENERATED},{$VD.FEED.STALE})=0 or nodata(/${template}/${GENERATED},{$VD.FEED.STALE})=1`,
+        name: `${prefix}: the VersionDrift feed is not updated for more than {$VD.FEED.STALE} or is unavailable`,
+        opdata: 'Generated: {ITEM.LASTVALUE1}',
+        // Info: with the template on many hosts a feed outage would open one problem per host.
+        priority: 'INFO',
+        description:
+          'Verdicts are only as fresh as the feed. Check that the server reaches {$VD.FEED.URL}, and https://versiondrift.dev/status.',
+        tags: tags(['scope', 'availability']),
+      },
+    ],
+  };
+}
 
 /** The mapping → one row for the verdict when the version is known, else none. */
 export const HOST_DISCOVERY_SCRIPT = String.raw`var d = JSON.parse(value);
@@ -956,33 +1017,7 @@ export function hostTemplate(h: HostProduct): string {
     rawTags: tags(['component', 'raw'], ['product', '{#VD.PRODUCT}']),
     uuid,
   });
-  const GENERATED = key('vd.generated');
-  const generated = {
-    ...dependent(
-      key('vd.status.get'),
-      GENERATED,
-      `${h.label}: VersionDrift data generated at`,
-      'UNSIGNED',
-      '$.generatedAt',
-      "When the product's status table was generated (daily on feed.versiondrift.dev).",
-      { units: 'unixtime', tags: tags(['component', 'versiondrift'], ['product', '{#VD.PRODUCT}']) },
-      uuid,
-    ),
-    preprocessing: [jsonPath('$.generatedAt'), heartbeat('6h')],
-    trigger_prototypes: [
-      {
-        uuid: uuid('trigger:feed'),
-        expression: `fuzzytime(/${NAME}/${GENERATED},{$VD.FEED.STALE})=0 or nodata(/${NAME}/${GENERATED},{$VD.FEED.STALE})=1`,
-        name: `${h.label}: the VersionDrift feed is not updated for more than {$VD.FEED.STALE} or is unavailable`,
-        opdata: 'Generated: {ITEM.LASTVALUE1}',
-        // Info: with the template on many hosts a feed outage would open one problem per host.
-        priority: 'INFO',
-        description:
-          'Verdicts are only as fresh as the feed. Check that the server reaches {$VD.FEED.URL}, and https://versiondrift.dev/status.',
-        tags: tags(['scope', 'availability']),
-      },
-    ],
-  };
+  const generated = feedCheck(NAME, key, h.label, uuid);
 
   const template = {
     uuid: uuid('template'),
@@ -1020,7 +1055,7 @@ export function hostTemplate(h: HostProduct): string {
         key: item.key,
         delay: '{$VD.VERSION.INTERVAL}',
         history: '30d',
-        value_type: 'CHAR',
+        value_type: item.text ? 'TEXT' : 'CHAR',
         description: item.description,
         preprocessing: [heartbeat('1d')],
         tags: TAGS,
@@ -1061,6 +1096,142 @@ export function hostTemplate(h: HostProduct): string {
     ],
     tags: tags(['class', 'software'], ['target', 'versiondrift']),
     macros: hostMacros(h.product, h.majorAlert ?? '1'),
+    valuemaps: [
+      {
+        uuid: uuid(`valuemap:${YES_NO}`),
+        name: YES_NO,
+        mappings: [
+          { value: '0', newvalue: 'No' },
+          { value: '1', newvalue: 'Yes' },
+        ],
+      },
+    ],
+  };
+  return exportOf(template);
+}
+
+// SQL Server: several instances on one host, so the instances are discovered and each gets its verdict, as
+// containers do.
+const SQL = 'microsoft-sql-server';
+export const SQL_TEMPLATE = `${T} SQL Server`;
+export const SQL_TEMPLATE_FILE = 'template_versiondrift_sql_server.yaml';
+const SQL_ROOT = String.raw`HKLM\SOFTWARE\Microsoft\Microsoft SQL Server`;
+
+/** registry.get[…\Instance Names\SQL,values] → one row per instance: its name and its registry id. */
+export const SQL_INSTANCES_SCRIPT = String.raw`var list = JSON.parse(value);
+var rows = [];
+for (var i = 0; i < list.length; i++) {
+  var name = String(list[i].name || '');
+  var id = String(list[i].data || '');
+  if (!name || !/^[0-9A-Za-z_.$#-]+$/.test(id)) continue;
+  var row = {};
+  row['{' + '#VD.INSTANCE}'] = name;
+  row['{' + '#VD.INSTANCE.ID}'] = id;
+  rows.push(row);
+}
+return JSON.stringify(rows);`;
+
+/**
+ * Template "VersionDrift SQL Server": the instances from the registry (no MSSQL plugin, no login to the server),
+ * the build of each from its Setup key, and the verdict on it — the feed picks the track (CU or GDR line of its
+ * year) by the build. Keys are vd.x[<instance>,microsoft-sql-server].
+ */
+export function sqlServerTemplate(): string {
+  const uuid = (name: string) => zabbixUuid(`host:${SQL}:${name}`);
+  const DISCOVERY = String.raw`registry.get["${SQL_ROOT}\Instance Names\SQL","values"]`;
+  const LEVEL = String.raw`registry.data["${SQL_ROOT}\{#VD.INSTANCE.ID}\Setup","PatchLevel"]`;
+  const INSTANCE = 'SQL Server {#VD.INSTANCE}';
+  const ik = (base: string) => `${base}[{#VD.INSTANCE},${SQL}]`;
+  const key = (base: string) => `${base}[{#VD.INSTANCE},{#VD.PRODUCT}]`;
+  const INSTANCE_TAGS = tags(['component', 'versiondrift'], ['instance', '{#VD.INSTANCE}'], ['product', SQL]);
+  const script = HOST_VERSION_SCRIPT.replace('__REGEX__', () =>
+    JSON.stringify(String.raw`^(\d+\.\d+\.\d+\.\d+)$`),
+  )
+    .replace('__PRODUCT__', () => JSON.stringify(SQL))
+    .replace('__SOURCE__', () => JSON.stringify('registry Setup PatchLevel'));
+
+  const { items, triggers } = verdictPrototypes({
+    template: SQL_TEMPLATE,
+    prefix: INSTANCE,
+    subject: INSTANCE,
+    key,
+    context: '{#VD.INSTANCE}',
+    one: 'instance',
+    contextName: 'the instance name (MSSQLSERVER for the default one)',
+    tags: tags(['component', 'versiondrift'], ['instance', '{#VD.INSTANCE}'], ['product', '{#VD.PRODUCT}']),
+    rawTags: tags(['component', 'raw'], ['instance', '{#VD.INSTANCE}'], ['product', '{#VD.PRODUCT}']),
+    uuid,
+  });
+
+  const template = {
+    uuid: uuid('template'),
+    template: SQL_TEMPLATE,
+    name: SQL_TEMPLATE,
+    description: [
+      'How far each Microsoft SQL Server instance on this host has drifted from upstream: the installed build, the latest one of its servicing line (CU or GDR), the advisories that affect it (CVSS, CISA KEV) and the end of life of its version — from the VersionDrift feed (https://versiondrift.dev).',
+      '',
+      'Instances and builds are read from the registry by the Zabbix agent (registry.get and registry.data: agent 6.2 or newer, checked passively); no login to SQL Server and no MSSQL plugin. Needs a Zabbix server or proxy that reaches the feed (the VD.FEED.URL macro). Setup and macros: https://github.com/DamirManyapov/versiondrift/tree/main/integrations/zabbix',
+    ].join('\n'),
+    vendor: { name: 'VersionDrift', version: '8.0-1' },
+    groups: [{ name: 'Templates/Applications' }],
+    discovery_rules: [
+      {
+        uuid: uuid('discovery:instances'),
+        name: 'VersionDrift: SQL Server instances discovery',
+        key: DISCOVERY,
+        delay: '1h',
+        description: 'The SQL Server database engine instances installed on the host, from the registry.',
+        item_prototypes: [
+          {
+            uuid: uuid(`item:${LEVEL}`),
+            name: `${INSTANCE}: VersionDrift mapping (raw)`,
+            key: LEVEL,
+            delay: '{$VD.VERSION.INTERVAL}',
+            history: '0',
+            value_type: 'TEXT',
+            description:
+              "The instance's patch level from its Setup key (the build with every installed update), reduced to product and version.",
+            preprocessing: [js(script)],
+            tags: tags(['component', 'raw'], ['instance', '{#VD.INSTANCE}']),
+          },
+          dependent(
+            LEVEL,
+            ik('vd.version'),
+            `${INSTANCE}: Installed version`,
+            'CHAR',
+            '$.version',
+            'The installed build as VersionDrift reads it (16.0.4335.5); empty when the patch level does not read as a build.',
+            { tags: INSTANCE_TAGS },
+            uuid,
+          ),
+          dependent(
+            LEVEL,
+            ik('vd.mapping'),
+            `${INSTANCE}: Version source`,
+            'CHAR',
+            '$.source',
+            'Where the version came from, or "version unknown": then there is no verdict and no problem.',
+            { tags: INSTANCE_TAGS },
+            uuid,
+          ),
+        ],
+        preprocessing: [js(SQL_INSTANCES_SCRIPT)],
+      },
+      {
+        uuid: uuid('discovery:verdict'),
+        name: 'VersionDrift: verdict on SQL Server {#VD.INSTANCE}',
+        type: 'DEPENDENT',
+        key: ik('vd.discovery'),
+        description: "One row when the instance's build is known: its status-table items.",
+        item_prototypes: [...items, feedCheck(SQL_TEMPLATE, key, INSTANCE, uuid)],
+        trigger_prototypes: triggers,
+        parent_discovery_rule: { key: DISCOVERY },
+        master_item: { key: LEVEL },
+        preprocessing: [js(HOST_DISCOVERY_SCRIPT), heartbeat('1h')],
+      },
+    ],
+    tags: tags(['class', 'software'], ['target', 'versiondrift']),
+    macros: hostMacros('MSSQLSERVER', '1', 'instance', 'for one instance'),
     valuemaps: [
       {
         uuid: uuid(`valuemap:${YES_NO}`),
