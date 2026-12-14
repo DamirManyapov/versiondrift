@@ -14,7 +14,7 @@ import { generateSigningKey, parseSecret } from './minisign.ts';
 import { publishFeed, pullState, pushState } from './publish.ts';
 import { r2Bucket } from './r2.ts';
 import { COLLECTOR_VERSION, runCollector } from './run.ts';
-import { zabbixTemplate } from './zabbix.ts';
+import { HOST_PRODUCTS, hostTemplate, hostTemplateFile, zabbixTemplate } from './zabbix.ts';
 
 const DEFAULT_FEED = process.env.FEED_URL ?? 'https://feed.versiondrift.dev/';
 const log = { info: (m: string) => console.log(m), warn: (m: string) => console.warn(m) };
@@ -221,6 +221,12 @@ program
     await mkdir(path.dirname(opts.out), { recursive: true });
     await writeFile(opts.out, zabbixTemplate(images));
     log.info(`${opts.out}: ${Object.keys(images.images).length} images`);
+    // Software on the host itself: one template per product, next to the container template.
+    for (const product of HOST_PRODUCTS) {
+      const file = path.join(path.dirname(opts.out), hostTemplateFile(product));
+      await writeFile(file, hostTemplate(product));
+      log.info(file);
+    }
   });
 
 program

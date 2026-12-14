@@ -2,7 +2,7 @@ import { parse as parseJs } from 'acorn';
 import type { Images, StatusTable } from '@versiondrift/schema';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
-import { ZABBIX_PARAMS_LIMIT, zabbixTemplate } from '../src/zabbix.ts';
+import { HOST_PRODUCTS, hostTemplate, ZABBIX_PARAMS_LIMIT, zabbixTemplate } from '../src/zabbix.ts';
 
 const images: Images = {
   formatVersion: '1.5',
@@ -192,6 +192,72 @@ describe('mapping script', () => {
       { '{#VD.PRODUCT}': 'n8n', '{#VD.VERSION}': '2.44.6', '{#VD.IMAGE}': 'n8nio/n8n' },
     ]);
     expect(run(DISCOVERY, JSON.stringify(run(MAPPING, container('traefik:latest'))))).toEqual([]);
+  });
+});
+
+describe('host templates (software on the host itself)', () => {
+  const routeros = HOST_PRODUCTS.find((h) => h.product === 'routeros')!;
+  const host = (
+    parse(hostTemplate(routeros)) as {
+      zabbix_export: { templates: (Obj & { items: Obj[]; discovery_rules: typeof rules })[] };
+    }
+  ).zabbix_export.templates[0]!;
+  const rule = host.discovery_rules[0]!;
+  const uuidsOf = (o: unknown, out: string[] = []): string[] => {
+    if (Array.isArray(o)) o.forEach((x) => uuidsOf(x, out));
+    else if (o && typeof o === 'object') {
+      if (typeof (o as Obj).uuid === 'string') out.push((o as Obj).uuid as string);
+      Object.values(o).forEach((x) => uuidsOf(x, out));
+    }
+    return out;
+  };
+
+  it('has ids of its own, so it imports next to the container template', () => {
+    const own = uuidsOf(host);
+    expect(new Set(own).size).toBe(own.length);
+    const containers = new Set(uuidsOf(template));
+    expect(own.filter((u) => containers.has(u))).toEqual([]);
+    expect(host.name).toBe('VersionDrift RouterOS');
+  });
+
+  it("gives the verdict the container template's items under keys that cannot clash with a container's", () => {
+    const base = (key: string) => key.replace(/\[.*$/, '');
+    const hostKeys = rule.item_prototypes.map((i) => i.key as string);
+    for (const key of hostKeys) expect(key).toMatch(/\[host,\{#VD\.PRODUCT\}\]$/);
+    const containerKeys = rules[1]!.item_prototypes.map((i) => base(i.key as string));
+    expect(hostKeys.map(base)).toEqual([...containerKeys, 'vd.generated']);
+    // Every key of the template is its own: none of the container template's, so both link to one host.
+    const all = [...host.items, ...rule.item_prototypes, rule].map((i) => i.key);
+    const taken = new Set([...allItems, ...rules].map((i) => i.key));
+    expect(all.filter((k) => taken.has(k))).toEqual([]);
+    for (const trigger of rule.trigger_prototypes ?? [])
+      expect(trigger.expression).toContain('/VersionDrift RouterOS/vd.');
+  });
+
+  it('reads the version from the stock item and gives no verdict row when it is not a version', () => {
+    const info = host.items.find((i) => i.key === 'vd.info[routeros]')!;
+    expect(info).toMatchObject({ type: 'CALCULATED', params: 'last(//system.sw.os[mtxrLicVersion.0])' });
+    const script = scriptOf(info);
+    expect(() => parseJs(script, { ecmaVersion: 5, allowReturnOutsideFunction: true })).not.toThrow();
+    expect(run(script, '7.24.8')).toEqual({
+      product: 'routeros',
+      version: '7.24.8',
+      source: 'system.sw.os[mtxrLicVersion.0]',
+    });
+    expect(run(script, ' 7.26rc1 ')).toMatchObject({ version: '7.26rc1' });
+    expect(run(script, '6.49.24 (long-term)')).toMatchObject({ version: '6.49.24' });
+    const unknown = run(script, 'RouterOS');
+    expect(unknown).toEqual({ product: 'routeros', version: '', source: 'version unknown' });
+    const discovery = scriptOf(rule);
+    expect(run(discovery, JSON.stringify(run(script, '7.24.8')))).toEqual([
+      { '{#VD.PRODUCT}': 'routeros', '{#VD.VERSION}': '7.24.8' },
+    ]);
+    expect(run(discovery, JSON.stringify(unknown))).toEqual([]);
+  });
+
+  it('keeps "new major" quiet by default where tracks are channels', () => {
+    const macros = host.macros as { macro: string; value: string }[];
+    expect(macros.find((m) => m.macro === '{$VD.MAJOR.ALERT}')!.value).toBe('0');
   });
 });
 
