@@ -1,0 +1,673 @@
+zabbix_export:
+  version: "8.0"
+  template_groups:
+    - uuid: a571c0d144b14fd4a87a9d9b2aa9fcd6
+      name: Templates/Applications
+  templates:
+    - uuid: dcdbcd07bad84684aa053600e537915b
+      template: VersionDrift Debian
+      name: VersionDrift Debian
+      description: |-
+        How far Debian on this host has drifted from upstream: the installed version, the latest release, the advisories that affect it (CVSS, CISA KEV) and the end of life of its branch — from the VersionDrift feed (https://versiondrift.dev).
+
+        The version is read by the template's own items (/etc/debian_version). Needs a Zabbix server or proxy that reaches the feed (the VD.FEED.URL macro). Setup and macros: https://github.com/DamirManyapov/versiondrift/tree/main/integrations/zabbix
+
+        Needs a Zabbix agent on the host, checked passively.
+      vendor:
+        name: VersionDrift
+        version: 8.0-1
+      groups:
+        - name: Templates/Applications
+      items:
+        - uuid: 656280d85b9c4a82b524bef1a1ab21ae
+          name: "Debian: VersionDrift mapping (raw)"
+          type: CALCULATED
+          key: vd.info[debian]
+          delay: "{$VD.VERSION.INTERVAL}"
+          history: "0"
+          value_type: TEXT
+          params: last(//vfs.file.contents["/etc/debian_version"])
+          description: /etc/debian_version, reduced to product and version. Not supported while the host has no such item or it has no value.
+          preprocessing:
+            - type: JAVASCRIPT
+              parameters:
+                - |-
+                  var raw = String(value).replace(/^\s+|\s+$/g, '');
+                  var m = new RegExp("^(\\d+\\.\\d+)$").exec(raw);
+                  var out = { product: "debian", version: '', source: "/etc/debian_version" };
+                  if (m && /^[0-9A-Za-z][0-9A-Za-z.+~:_-]*$/.test(m[1])) out.version = m[1];
+                  else out.source = 'version unknown';
+                  return JSON.stringify(out);
+          tags:
+            - tag: component
+              value: raw
+            - tag: product
+              value: debian
+        - uuid: 74fbdbc3800c4dffa48052d4ea38a1e5
+          name: "Debian: /etc/debian_version"
+          key: vfs.file.contents["/etc/debian_version"]
+          delay: "{$VD.VERSION.INTERVAL}"
+          history: 30d
+          value_type: CHAR
+          description: The point release of the installed Debian ("13.2"); testing and unstable name no number ("trixie/sid") and get no verdict.
+          preprocessing:
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1d
+          tags: &a1
+            - tag: component
+              value: versiondrift
+            - tag: product
+              value: debian
+        - uuid: 1150e8c07b2e4ed9a3dc75220ff8cb58
+          name: "Debian: Installed version"
+          type: DEPENDENT
+          key: vd.version[debian]
+          history: 30d
+          value_type: CHAR
+          description: The installed version as VersionDrift reads it; empty when the source value does not read as a version.
+          tags: *a1
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.version
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1d
+          master_item:
+            key: vd.info[debian]
+        - uuid: 2dff8312e1194134b0da7a8107d07070
+          name: "Debian: Version source"
+          type: DEPENDENT
+          key: vd.mapping[debian]
+          history: 30d
+          value_type: CHAR
+          description: 'The item the version came from, or "version unknown": then there is no verdict and no problem.'
+          tags: *a1
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.source
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1d
+          master_item:
+            key: vd.info[debian]
+      discovery_rules:
+        - uuid: 3e1b32d29d5441cc82a9ea01fc5339bd
+          name: "VersionDrift: Debian verdict"
+          type: DEPENDENT
+          key: vd.discovery[debian]
+          description: "One row when the version is known: the product's status-table items."
+          item_prototypes:
+            - uuid: 3921d9481aad43a1ac0a558dac86cbd5
+              name: "Debian: VersionDrift status table (raw)"
+              type: HTTP_AGENT
+              key: vd.status.get[{#VD.TARGET},debian]
+              delay: "{$VD.STATUS.INTERVAL}"
+              history: "0"
+              value_type: TEXT
+              timeout: 15s
+              url: "{$VD.FEED.URL}/status/{#VD.PRODUCT}.json"
+              description: The verdict on every stable release of {#VD.PRODUCT} (v1/status/{#VD.PRODUCT}.json), reduced to the one on {#VD.VERSION}.
+              preprocessing:
+                - type: JAVASCRIPT
+                  parameters:
+                    - |-
+                      var VERSION = '{#VD.VERSION}';
+                      var table = JSON.parse(value);
+                      var v = table.versions && Object.prototype.hasOwnProperty.call(table.versions, VERSION) ? table.versions[VERSION] : null;
+                      function advisory(a) {
+                        var parts = [a.severity];
+                        if (typeof a.cvss === 'number') parts.push('CVSS ' + a.cvss);
+                        if (a.kev) parts.push('CISA KEV');
+                        if (a.fixedIn) parts.push('fixed in ' + a.fixedIn);
+                        return a.id + ' (' + parts.join(', ') + ') ' + a.url;
+                      }
+                      var out = {
+                        generatedAt: Math.floor(Date.parse(table.generatedAt) / 1000),
+                        stale: table.stale ? 1 : 0,
+                        version: VERSION,
+                        latest: table.latest || '',
+                        status: v ? v.status : 'version not in feed',
+                        track: v ? v.track : '',
+                        latestInTrack: v && v.latestInTrack ? v.latestInTrack : '',
+                        newerInTrack: v ? v.newerInTrack : 0,
+                        newMajor: v && v.otherTrackNewer ? 1 : 0,
+                        eol: v && v.eol ? 1 : 0,
+                        eolDate: v && v.eolDate ? v.eolDate : '',
+                        maxCvss: v && typeof v.maxCvss === 'number' ? v.maxCvss : 0,
+                        kev: v ? v.kevIds.length : 0,
+                        vulns: v ? v.vulns : { total: 0, critical: 0, high: 0, medium: 0, low: 0, unknown: 0 },
+                        worst: v && v.worst ? advisory(v.worst) : '',
+                        others: v ? v.others.join(', ') : ''
+                      };
+                      // Days left until the branch's end of life (0 once reached); left out when the date is unknown.
+                      if (v && v.eolDate)
+                        out.eolDays = Math.max(0, Math.ceil((Date.parse(v.eolDate + 'T00:00:00Z') - new Date().getTime()) / 86400000));
+                      return JSON.stringify(out);
+              tags:
+                - tag: component
+                  value: raw
+                - tag: product
+                  value: "{#VD.PRODUCT}"
+            - uuid: 10be1856976445899ef98571dacd315b
+              name: "Debian: Checked version"
+              type: DEPENDENT
+              key: vd.checked[{#VD.TARGET},debian]
+              history: 30d
+              value_type: CHAR
+              description: "The version the verdict is on: the installed version at the time of the last check. Triggers show it in their operational data."
+              tags: &a2
+                - tag: component
+                  value: versiondrift
+                - tag: product
+                  value: "{#VD.PRODUCT}"
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.version
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: vd.status.get[{#VD.TARGET},debian]
+            - uuid: a8661648fff149da8baadf8b97caf8e0
+              name: "Debian: VersionDrift status"
+              type: DEPENDENT
+              key: vd.status[{#VD.TARGET},debian]
+              history: 30d
+              value_type: CHAR
+              description: critical, eol, update or ok as VersionDrift computes it with its default settings (CVSS 7.0); "version not in feed" when the feed has no such stable release of the product (a pre-release, a build of its own, a version newer than the last collection).
+              tags: *a2
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.status
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: vd.status.get[{#VD.TARGET},debian]
+            - uuid: 2ab7ceb2f8504b8194481e0a5d71eb88
+              name: "Debian: Track"
+              type: DEPENDENT
+              key: vd.track[{#VD.TARGET},debian]
+              history: 30d
+              value_type: CHAR
+              description: The release line the installed version belongs to.
+              tags: *a2
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.track
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: vd.status.get[{#VD.TARGET},debian]
+            - uuid: da406938e1b947c4a4557b0732c7562d
+              name: "Debian: Latest in track"
+              type: DEPENDENT
+              key: vd.latest.track[{#VD.TARGET},debian]
+              history: 30d
+              value_type: CHAR
+              description: The newest release of the installed version's track.
+              tags: *a2
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.latestInTrack
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: vd.status.get[{#VD.TARGET},debian]
+            - uuid: 3bc88226dfef4126960908dace910b51
+              name: "Debian: Latest release"
+              type: DEPENDENT
+              key: vd.latest[{#VD.TARGET},debian]
+              history: 30d
+              value_type: CHAR
+              description: The newest stable release of the product, in any track.
+              tags: *a2
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.latest
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: vd.status.get[{#VD.TARGET},debian]
+            - uuid: 85a50bd108394af88abf7be61ff53019
+              name: "Debian: Newer releases in track"
+              type: DEPENDENT
+              key: vd.newer[{#VD.TARGET},debian]
+              history: 90d
+              trends: "0"
+              value_type: UNSIGNED
+              description: Releases newer than the installed one in its track.
+              tags: *a2
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.newerInTrack
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: vd.status.get[{#VD.TARGET},debian]
+            - uuid: 3fe3ea757c0a47298e88e3b9b0842e16
+              name: "Debian: New major available"
+              type: DEPENDENT
+              key: vd.major[{#VD.TARGET},debian]
+              history: 90d
+              trends: "0"
+              value_type: UNSIGNED
+              description: "A newer release exists outside the installed version's track: a new major line."
+              tags: *a2
+              valuemap:
+                name: VersionDrift yes/no
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.newMajor
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: vd.status.get[{#VD.TARGET},debian]
+            - uuid: 0d1c017fd864418290355bffe71d0255
+              name: "Debian: End of life"
+              type: DEPENDENT
+              key: vd.eol[{#VD.TARGET},debian]
+              history: 90d
+              trends: "0"
+              value_type: UNSIGNED
+              description: The installed version's release branch is end-of-life.
+              tags: *a2
+              valuemap:
+                name: VersionDrift yes/no
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.eol
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: vd.status.get[{#VD.TARGET},debian]
+            - uuid: 19d6cea07b1a4de0b33ec38a42166a7f
+              name: "Debian: End of life date"
+              type: DEPENDENT
+              key: vd.eol.date[{#VD.TARGET},debian]
+              history: 30d
+              value_type: CHAR
+              description: When the installed version's release branch reaches (or reached) end of life; empty when unknown.
+              tags: *a2
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.eolDate
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: vd.status.get[{#VD.TARGET},debian]
+            - uuid: 24d24f98393b4c8ba8bba3126f29a578
+              name: "Debian: Days to end of life"
+              type: DEPENDENT
+              key: vd.eol.days[{#VD.TARGET},debian]
+              history: 90d
+              trends: "0"
+              value_type: UNSIGNED
+              description: Days left until the installed version's release branch reaches end of life, 0 once it has; no data when the date is unknown.
+              tags: *a2
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.eolDays
+                  error_handler: DISCARD_VALUE
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: vd.status.get[{#VD.TARGET},debian]
+            - uuid: b0dfc9b064e34a9f94499df3fb7903c1
+              name: "Debian: Max CVSS"
+              type: DEPENDENT
+              key: vd.cvss.max[{#VD.TARGET},debian]
+              history: 90d
+              trends: "0"
+              value_type: FLOAT
+              description: The highest CVSS score among the advisories that affect the installed version; 0 when none does.
+              tags: *a2
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.maxCvss
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: vd.status.get[{#VD.TARGET},debian]
+            - uuid: 9e0900ce994340a684dad1f4c4bf48f4
+              name: "Debian: Advisories in CISA KEV"
+              type: DEPENDENT
+              key: vd.kev[{#VD.TARGET},debian]
+              history: 90d
+              trends: "0"
+              value_type: UNSIGNED
+              description: Advisories affecting the installed version that are known to be exploited (CISA KEV).
+              tags: *a2
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.kev
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: vd.status.get[{#VD.TARGET},debian]
+            - uuid: 3d184074190b418884f0699e10dc94f7
+              name: "Debian: Advisories"
+              type: DEPENDENT
+              key: vd.vulns[{#VD.TARGET},debian]
+              history: 90d
+              trends: "0"
+              value_type: UNSIGNED
+              description: Security advisories affecting the installed version.
+              tags: *a2
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.vulns.total
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: vd.status.get[{#VD.TARGET},debian]
+            - uuid: c23d9d49e1a649b0a73ba249f2fba727
+              name: "Debian: Advisories: critical"
+              type: DEPENDENT
+              key: vd.vulns.critical[{#VD.TARGET},debian]
+              history: 90d
+              trends: "0"
+              value_type: UNSIGNED
+              description: Affecting advisories of critical severity.
+              tags: *a2
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.vulns.critical
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: vd.status.get[{#VD.TARGET},debian]
+            - uuid: bd7d11cc3fc94aca892b89b06efdecc5
+              name: "Debian: Advisories: high"
+              type: DEPENDENT
+              key: vd.vulns.high[{#VD.TARGET},debian]
+              history: 90d
+              trends: "0"
+              value_type: UNSIGNED
+              description: Affecting advisories of high severity.
+              tags: *a2
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.vulns.high
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: vd.status.get[{#VD.TARGET},debian]
+            - uuid: 5aa0f5912f9d4e87893e67594b67b60e
+              name: "Debian: Advisories: medium"
+              type: DEPENDENT
+              key: vd.vulns.medium[{#VD.TARGET},debian]
+              history: 90d
+              trends: "0"
+              value_type: UNSIGNED
+              description: Affecting advisories of medium severity.
+              tags: *a2
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.vulns.medium
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: vd.status.get[{#VD.TARGET},debian]
+            - uuid: 3e8f33c3864a4d148976a2113cfb1f19
+              name: "Debian: Advisories: low"
+              type: DEPENDENT
+              key: vd.vulns.low[{#VD.TARGET},debian]
+              history: 90d
+              trends: "0"
+              value_type: UNSIGNED
+              description: Affecting advisories of low severity.
+              tags: *a2
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.vulns.low
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: vd.status.get[{#VD.TARGET},debian]
+            - uuid: 563bc0ecf9724306a22cc87375fe777a
+              name: "Debian: Worst advisory"
+              type: DEPENDENT
+              key: vd.worst[{#VD.TARGET},debian]
+              history: 30d
+              value_type: TEXT
+              description: "The worst advisory affecting the installed version (KEV first, then the highest CVSS): id, severity, score and the release that fixes this version, with its link."
+              tags: *a2
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.worst
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: vd.status.get[{#VD.TARGET},debian]
+            - uuid: a62b6cd2c99b4a2285ed3980798a63c4
+              name: "Debian: Other advisories"
+              type: DEPENDENT
+              key: vd.others[{#VD.TARGET},debian]
+              history: 30d
+              value_type: TEXT
+              description: The other affecting advisories, worst first, at most 10.
+              tags: *a2
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.others
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: vd.status.get[{#VD.TARGET},debian]
+            - uuid: 947f9205609a4717928cc98ee65ed970
+              name: "Debian: Product data stale"
+              type: DEPENDENT
+              key: vd.stale[{#VD.TARGET},debian]
+              history: 90d
+              trends: "0"
+              value_type: UNSIGNED
+              description: "VersionDrift could not collect this product recently: the verdict is from its last good data."
+              tags: *a2
+              valuemap:
+                name: VersionDrift yes/no
+              trigger_prototypes:
+                - uuid: fce93cd9da1343c4acd416b225a61804
+                  expression: last(/VersionDrift Debian/vd.stale[{#VD.TARGET},debian])=1
+                  name: "Debian: VersionDrift has no fresh data on {#VD.PRODUCT}"
+                  priority: INFO
+                  description: "The product's sources failed in the last collections: new releases and advisories may be missing. See https://versiondrift.dev/status."
+                  tags:
+                    - tag: scope
+                      value: notice
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.stale
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: vd.status.get[{#VD.TARGET},debian]
+            - uuid: 5e85da3380bd49778fb3757098f4d333
+              name: "Debian: VersionDrift data generated at"
+              type: DEPENDENT
+              key: vd.generated[{#VD.TARGET},debian]
+              history: 90d
+              trends: "0"
+              value_type: UNSIGNED
+              description: When the product's status table was generated (daily on feed.versiondrift.dev).
+              units: unixtime
+              tags:
+                - tag: component
+                  value: versiondrift
+                - tag: product
+                  value: "{#VD.PRODUCT}"
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.generatedAt
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 6h
+              master_item:
+                key: vd.status.get[{#VD.TARGET},debian]
+              trigger_prototypes:
+                - uuid: b4a242dfc51e4f2db3d2c057b6740926
+                  expression: fuzzytime(/VersionDrift Debian/vd.generated[{#VD.TARGET},debian],{$VD.FEED.STALE})=0 or nodata(/VersionDrift Debian/vd.generated[{#VD.TARGET},debian],{$VD.FEED.STALE})=1
+                  name: "Debian: the VersionDrift feed is not updated for more than {$VD.FEED.STALE} or is unavailable"
+                  opdata: "Generated: {ITEM.LASTVALUE1}"
+                  priority: INFO
+                  description: Verdicts are only as fresh as the feed. Check that the server reaches {$VD.FEED.URL}, and https://versiondrift.dev/status.
+                  tags:
+                    - tag: scope
+                      value: availability
+          trigger_prototypes:
+            - uuid: 30807b50f2964309b19f6d173c80e45d
+              expression: last(/VersionDrift Debian/vd.eol[{#VD.TARGET},debian])=1 and length(last(/VersionDrift Debian/vd.checked[{#VD.TARGET},debian]))>0
+              name: "Debian: the release branch is end-of-life"
+              opdata: "Version: {ITEM.LASTVALUE2}"
+              priority: AVERAGE
+              description: 'The vendor no longer supports the release branch of the installed version: move to a supported one. See the "End of life date" item.'
+              tags:
+                - tag: scope
+                  value: security
+            - uuid: 049c5377fc3845e9b1b9136edf764023
+              expression: last(/VersionDrift Debian/vd.vulns[{#VD.TARGET},debian])>0 and last(/VersionDrift Debian/vd.cvss.max[{#VD.TARGET},debian])<{$VD.CVSS.HIGH:"{#VD.PRODUCT}"} and last(/VersionDrift Debian/vd.kev[{#VD.TARGET},debian])=0 and length(last(/VersionDrift Debian/vd.checked[{#VD.TARGET},debian]))>0
+              name: Debian is affected by known vulnerabilities
+              opdata: "Version: {ITEM.LASTVALUE4}, advisories: {ITEM.LASTVALUE1}, max CVSS: {ITEM.LASTVALUE2}"
+              priority: WARNING
+              description: Advisories below the CVSS threshold affect the installed version. The "Worst advisory" item names the worst one and the release that fixes it.
+              dependencies:
+                - name: Debian is affected by a vulnerability with CVSS ≥ {$VD.CVSS.HIGH:"{#VD.PRODUCT}"} or in CISA KEV
+                  expression: (last(/VersionDrift Debian/vd.cvss.max[{#VD.TARGET},debian])>={$VD.CVSS.HIGH:"{#VD.PRODUCT}"} or last(/VersionDrift Debian/vd.kev[{#VD.TARGET},debian])>0) and length(last(/VersionDrift Debian/vd.worst[{#VD.TARGET},debian]))>0 and length(last(/VersionDrift Debian/vd.checked[{#VD.TARGET},debian]))>0
+              tags:
+                - tag: scope
+                  value: security
+            - uuid: 0189ae6dc5bb45dba6d7a3d61e4a84bb
+              expression: (last(/VersionDrift Debian/vd.cvss.max[{#VD.TARGET},debian])>={$VD.CVSS.HIGH:"{#VD.PRODUCT}"} or last(/VersionDrift Debian/vd.kev[{#VD.TARGET},debian])>0) and length(last(/VersionDrift Debian/vd.worst[{#VD.TARGET},debian]))>0 and length(last(/VersionDrift Debian/vd.checked[{#VD.TARGET},debian]))>0
+              name: Debian is affected by a vulnerability with CVSS ≥ {$VD.CVSS.HIGH:"{#VD.PRODUCT}"} or in CISA KEV
+              opdata: "Version: {ITEM.LASTVALUE4}, max CVSS: {ITEM.LASTVALUE1}, KEV: {ITEM.LASTVALUE2}, worst: {ITEM.LASTVALUE3}"
+              priority: HIGH
+              description: 'An advisory with a CVSS score at or above {$VD.CVSS.HIGH}, or one known to be exploited (CISA KEV), affects the installed version. Update to the release named in "fixed in". The threshold can be set per product: the VD.CVSS.HIGH macro with the product id (debian) as context.'
+              tags:
+                - tag: scope
+                  value: security
+            - uuid: eb2e2be24ae14cffaf45cad27e7ba7d7
+              expression: last(/VersionDrift Debian/vd.newer[{#VD.TARGET},debian])>0 and {$VD.UPDATE.ALERT:"{#VD.PRODUCT}"}=1 and length(last(/VersionDrift Debian/vd.latest.track[{#VD.TARGET},debian]))>0 and length(last(/VersionDrift Debian/vd.checked[{#VD.TARGET},debian]))>0
+              name: "Debian: an update is available in its track"
+              opdata: "Version: {ITEM.LASTVALUE3}, newer releases: {ITEM.LASTVALUE1}, latest: {ITEM.LASTVALUE2}"
+              priority: INFO
+              description: Newer releases exist in the installed version's track. Silence it for one product by setting the VD.UPDATE.ALERT macro with the product id (debian) as context to 0 (vulnerabilities and end of life still alert).
+              tags:
+                - tag: scope
+                  value: notice
+            - uuid: 993bc2939efb4bfe9f21680078848c17
+              expression: last(/VersionDrift Debian/vd.major[{#VD.TARGET},debian])=1 and {$VD.MAJOR.ALERT:"{#VD.PRODUCT}"}=1 and length(last(/VersionDrift Debian/vd.latest[{#VD.TARGET},debian]))>0 and length(last(/VersionDrift Debian/vd.eol.date[{#VD.TARGET},debian]))=0
+              name: "Debian: a new major release is available"
+              opdata: "Latest: {ITEM.LASTVALUE2}"
+              priority: INFO
+              description: A newer release line than the installed one exists, and VersionDrift does not know how long the installed line is supported. (When it does, "ends support soon" warns ahead of the end of life instead.) Silence it for one product by setting the VD.MAJOR.ALERT macro with the product id (debian) as context to 0, or for all by setting the macro itself to 0.
+              tags:
+                - tag: scope
+                  value: notice
+            - uuid: f67ff4c2b01e414d8ad18719c8f254d9
+              expression: length(last(/VersionDrift Debian/vd.eol.date[{#VD.TARGET},debian]))>0 and last(/VersionDrift Debian/vd.eol[{#VD.TARGET},debian])=0 and last(/VersionDrift Debian/vd.eol.days[{#VD.TARGET},debian])<{$VD.MAJOR.EOL.LEAD:"{#VD.PRODUCT}"} and length(last(/VersionDrift Debian/vd.latest[{#VD.TARGET},debian]))>0 and length(last(/VersionDrift Debian/vd.checked[{#VD.TARGET},debian]))>0
+              name: "Debian: its release branch ends support on {ITEM.LASTVALUE1}"
+              opdata: "Version: {ITEM.LASTVALUE5}, days left: {ITEM.LASTVALUE3}, latest: {ITEM.LASTVALUE4}"
+              priority: WARNING
+              description: "The release branch of the installed version reaches end of life within the VD.MAJOR.EOL.LEAD macro (days, default 180): plan the move to a supported line (the latest release is in the operational data). When the date passes, the end-of-life problem (Average) takes over. Set the macro to 0, for one product with the product id as context, to silence it."
+              tags:
+                - tag: scope
+                  value: notice
+          master_item:
+            key: vd.info[debian]
+          preprocessing:
+            - type: JAVASCRIPT
+              parameters:
+                - |-
+                  var d = JSON.parse(value);
+                  var rows = [];
+                  if (d.product && d.version) {
+                    var row = {};
+                    row['{' + '#VD.PRODUCT}'] = d.product;
+                    row['{' + '#VD.VERSION}'] = d.version;
+                    row['{' + '#VD.TARGET}'] = 'host';
+                    rows.push(row);
+                  }
+                  return JSON.stringify(rows);
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1h
+      tags:
+        - tag: class
+          value: software
+        - tag: target
+          value: versiondrift
+      macros:
+        - macro: "{$VD.FEED.URL}"
+          value: https://feed.versiondrift.dev/v1
+          description: The feed, without a trailing slash; a self-hosted VersionDrift serves its verified mirror at https://<instance>/feed/v1.
+        - macro: "{$VD.FEED.STALE}"
+          value: 2d
+          description: Alert when the feed is older than this, or unavailable for this long.
+        - macro: "{$VD.CVSS.HIGH}"
+          value: "7"
+          description: 'CVSS score from which an affecting advisory raises a High problem (below it: Warning). Per product: {$VD.CVSS.HIGH:"debian"}.'
+        - macro: "{$VD.UPDATE.ALERT}"
+          value: "1"
+          description: Set to 0 to silence "update available in its track" ({$VD.UPDATE.ALERT:"debian"}=0 for this product only).
+        - macro: "{$VD.MAJOR.ALERT}"
+          value: "1"
+          description: Set to 0 to silence "a new major release is available" ({$VD.MAJOR.ALERT:"debian"} for this product only). It fires only for branches without a known end of life.
+        - macro: "{$VD.MAJOR.EOL.LEAD}"
+          value: "180"
+          description: Days before the end of life of the installed branch from which "its release branch ends support" warns. 0 turns it off ({$VD.MAJOR.EOL.LEAD:"debian"} for this product only).
+        - macro: "{$VD.STATUS.INTERVAL}"
+          value: 1h
+          description: How often the status table is fetched (a few kB compressed, cached by the CDN). A new version gets its verdict at the next fetch.
+        - macro: "{$VD.VERSION.INTERVAL}"
+          value: 15m
+          description: How often the installed version is read from the source item.
+      valuemaps:
+        - uuid: 5bcb2792cc5f4b219c06580047e68567
+          name: VersionDrift yes/no
+          mappings:
+            - value: "0"
+              newvalue: No
+            - value: "1"
+              newvalue: Yes

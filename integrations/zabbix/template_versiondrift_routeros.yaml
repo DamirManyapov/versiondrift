@@ -25,7 +25,7 @@ zabbix_export:
           history: "0"
           value_type: TEXT
           params: last(//system.sw.os[mtxrLicVersion.0])
-          description: The value of system.sw.os[mtxrLicVersion.0] ("Mikrotik by SNMP"), reduced to product and version. Not supported while the host has no such item or it has no value.
+          description: system.sw.os[mtxrLicVersion.0] ("Mikrotik by SNMP"), reduced to product and version. Not supported while the host has no such item or it has no value.
           preprocessing:
             - type: JAVASCRIPT
               parameters:
@@ -86,10 +86,10 @@ zabbix_export:
           key: vd.discovery[routeros]
           description: "One row when the version is known: the product's status-table items."
           item_prototypes:
-            - uuid: 8e796522f105419eae42fdb30bc062e6
+            - uuid: 7b0990afed0744619ae229e7fd7a4be7
               name: "RouterOS: VersionDrift status table (raw)"
               type: HTTP_AGENT
-              key: vd.status.get[host,{#VD.PRODUCT}]
+              key: vd.status.get[{#VD.TARGET},routeros]
               delay: "{$VD.STATUS.INTERVAL}"
               history: "0"
               value_type: TEXT
@@ -137,10 +137,10 @@ zabbix_export:
                   value: raw
                 - tag: product
                   value: "{#VD.PRODUCT}"
-            - uuid: 92bcbc222aec47df87b2c895a4ab4ef3
+            - uuid: 9fae4145668a490a971672face9b683e
               name: "RouterOS: Checked version"
               type: DEPENDENT
-              key: vd.checked[host,{#VD.PRODUCT}]
+              key: vd.checked[{#VD.TARGET},routeros]
               history: 30d
               value_type: CHAR
               description: "The version the verdict is on: the installed version at the time of the last check. Triggers show it in their operational data."
@@ -157,11 +157,11 @@ zabbix_export:
                   parameters:
                     - 1d
               master_item:
-                key: vd.status.get[host,{#VD.PRODUCT}]
-            - uuid: eef265d3746e41e788d59c53a575cdb3
+                key: vd.status.get[{#VD.TARGET},routeros]
+            - uuid: 5cb99e9ef74c41bf958cd18c35ce6139
               name: "RouterOS: VersionDrift status"
               type: DEPENDENT
-              key: vd.status[host,{#VD.PRODUCT}]
+              key: vd.status[{#VD.TARGET},routeros]
               history: 30d
               value_type: CHAR
               description: critical, eol, update or ok as VersionDrift computes it with its default settings (CVSS 7.0); "version not in feed" when the feed has no such stable release of the product (a pre-release, a build of its own, a version newer than the last collection).
@@ -174,11 +174,11 @@ zabbix_export:
                   parameters:
                     - 1d
               master_item:
-                key: vd.status.get[host,{#VD.PRODUCT}]
-            - uuid: 2cd0daf3b7ea4eb8bd27a591567258ad
+                key: vd.status.get[{#VD.TARGET},routeros]
+            - uuid: 8cd5a450583c4b57acd8856bfdce9997
               name: "RouterOS: Track"
               type: DEPENDENT
-              key: vd.track[host,{#VD.PRODUCT}]
+              key: vd.track[{#VD.TARGET},routeros]
               history: 30d
               value_type: CHAR
               description: The release line the installed version belongs to.
@@ -191,11 +191,11 @@ zabbix_export:
                   parameters:
                     - 1d
               master_item:
-                key: vd.status.get[host,{#VD.PRODUCT}]
-            - uuid: 4024cd2157aa48d09ca3ef7b18c3eb59
+                key: vd.status.get[{#VD.TARGET},routeros]
+            - uuid: e51edfbb3e1a4917bd4404f0e2fcbfe0
               name: "RouterOS: Latest in track"
               type: DEPENDENT
-              key: vd.latest.track[host,{#VD.PRODUCT}]
+              key: vd.latest.track[{#VD.TARGET},routeros]
               history: 30d
               value_type: CHAR
               description: The newest release of the installed version's track.
@@ -208,11 +208,11 @@ zabbix_export:
                   parameters:
                     - 1d
               master_item:
-                key: vd.status.get[host,{#VD.PRODUCT}]
-            - uuid: 5baf857835ad4950874345ac44727d52
+                key: vd.status.get[{#VD.TARGET},routeros]
+            - uuid: 19639cb95154490c9a01607b7f54a8a4
               name: "RouterOS: Latest release"
               type: DEPENDENT
-              key: vd.latest[host,{#VD.PRODUCT}]
+              key: vd.latest[{#VD.TARGET},routeros]
               history: 30d
               value_type: CHAR
               description: The newest stable release of the product, in any track.
@@ -225,11 +225,11 @@ zabbix_export:
                   parameters:
                     - 1d
               master_item:
-                key: vd.status.get[host,{#VD.PRODUCT}]
-            - uuid: 2c8f2d2f4d5a4e5cb4711f633a8ccff5
+                key: vd.status.get[{#VD.TARGET},routeros]
+            - uuid: 018994484a6e4432baa088b8b15d1e74
               name: "RouterOS: Newer releases in track"
               type: DEPENDENT
-              key: vd.newer[host,{#VD.PRODUCT}]
+              key: vd.newer[{#VD.TARGET},routeros]
               history: 90d
               trends: "0"
               value_type: UNSIGNED
@@ -243,11 +243,11 @@ zabbix_export:
                   parameters:
                     - 1d
               master_item:
-                key: vd.status.get[host,{#VD.PRODUCT}]
-            - uuid: 3b9f487024974ceca477182a21e7a1a1
+                key: vd.status.get[{#VD.TARGET},routeros]
+            - uuid: 84d15cea76614bfdaa0127c44d8ebb82
               name: "RouterOS: New major available"
               type: DEPENDENT
-              key: vd.major[host,{#VD.PRODUCT}]
+              key: vd.major[{#VD.TARGET},routeros]
               history: 90d
               trends: "0"
               value_type: UNSIGNED
@@ -263,11 +263,11 @@ zabbix_export:
                   parameters:
                     - 1d
               master_item:
-                key: vd.status.get[host,{#VD.PRODUCT}]
-            - uuid: 5b1a61df362c4749959e485a673e9ee8
+                key: vd.status.get[{#VD.TARGET},routeros]
+            - uuid: 03a0557a31b04b6ebece70122b1bdc81
               name: "RouterOS: End of life"
               type: DEPENDENT
-              key: vd.eol[host,{#VD.PRODUCT}]
+              key: vd.eol[{#VD.TARGET},routeros]
               history: 90d
               trends: "0"
               value_type: UNSIGNED
@@ -283,11 +283,11 @@ zabbix_export:
                   parameters:
                     - 1d
               master_item:
-                key: vd.status.get[host,{#VD.PRODUCT}]
-            - uuid: f9d56dc78b4b406d807cb368b103c835
+                key: vd.status.get[{#VD.TARGET},routeros]
+            - uuid: ecacc1694ab0483598f9c32b47cf03a0
               name: "RouterOS: End of life date"
               type: DEPENDENT
-              key: vd.eol.date[host,{#VD.PRODUCT}]
+              key: vd.eol.date[{#VD.TARGET},routeros]
               history: 30d
               value_type: CHAR
               description: When the installed version's release branch reaches (or reached) end of life; empty when unknown.
@@ -300,11 +300,11 @@ zabbix_export:
                   parameters:
                     - 1d
               master_item:
-                key: vd.status.get[host,{#VD.PRODUCT}]
-            - uuid: 219bfe237c9340beb89ae4ab57149c0c
+                key: vd.status.get[{#VD.TARGET},routeros]
+            - uuid: f1dde77ec3754170a1c2aee4033fa34c
               name: "RouterOS: Days to end of life"
               type: DEPENDENT
-              key: vd.eol.days[host,{#VD.PRODUCT}]
+              key: vd.eol.days[{#VD.TARGET},routeros]
               history: 90d
               trends: "0"
               value_type: UNSIGNED
@@ -319,11 +319,11 @@ zabbix_export:
                   parameters:
                     - 1d
               master_item:
-                key: vd.status.get[host,{#VD.PRODUCT}]
-            - uuid: d31259d9429c471cbd5fee751237da3f
+                key: vd.status.get[{#VD.TARGET},routeros]
+            - uuid: cbf54703c5fd49208d00f2f14de65c90
               name: "RouterOS: Max CVSS"
               type: DEPENDENT
-              key: vd.cvss.max[host,{#VD.PRODUCT}]
+              key: vd.cvss.max[{#VD.TARGET},routeros]
               history: 90d
               trends: "0"
               value_type: FLOAT
@@ -337,11 +337,11 @@ zabbix_export:
                   parameters:
                     - 1d
               master_item:
-                key: vd.status.get[host,{#VD.PRODUCT}]
-            - uuid: efb593d38d1e4d4fa603fc77085b95aa
+                key: vd.status.get[{#VD.TARGET},routeros]
+            - uuid: 66e45b15f12e4c459e0bf631dc4a2648
               name: "RouterOS: Advisories in CISA KEV"
               type: DEPENDENT
-              key: vd.kev[host,{#VD.PRODUCT}]
+              key: vd.kev[{#VD.TARGET},routeros]
               history: 90d
               trends: "0"
               value_type: UNSIGNED
@@ -355,11 +355,11 @@ zabbix_export:
                   parameters:
                     - 1d
               master_item:
-                key: vd.status.get[host,{#VD.PRODUCT}]
-            - uuid: c3643580337b4824b12d2e8b89a50fe2
+                key: vd.status.get[{#VD.TARGET},routeros]
+            - uuid: 9d81bec0e98e434882df7742b6448771
               name: "RouterOS: Advisories"
               type: DEPENDENT
-              key: vd.vulns[host,{#VD.PRODUCT}]
+              key: vd.vulns[{#VD.TARGET},routeros]
               history: 90d
               trends: "0"
               value_type: UNSIGNED
@@ -373,11 +373,11 @@ zabbix_export:
                   parameters:
                     - 1d
               master_item:
-                key: vd.status.get[host,{#VD.PRODUCT}]
-            - uuid: e607f3d244fa459d82a21e11c6c5aa1a
+                key: vd.status.get[{#VD.TARGET},routeros]
+            - uuid: d98a81ed55c54fea875580af107fdab2
               name: "RouterOS: Advisories: critical"
               type: DEPENDENT
-              key: vd.vulns.critical[host,{#VD.PRODUCT}]
+              key: vd.vulns.critical[{#VD.TARGET},routeros]
               history: 90d
               trends: "0"
               value_type: UNSIGNED
@@ -391,11 +391,11 @@ zabbix_export:
                   parameters:
                     - 1d
               master_item:
-                key: vd.status.get[host,{#VD.PRODUCT}]
-            - uuid: 67bc944820434a9181eb663faf2f284d
+                key: vd.status.get[{#VD.TARGET},routeros]
+            - uuid: 34d0ea4df69a43048e35effde8e519fd
               name: "RouterOS: Advisories: high"
               type: DEPENDENT
-              key: vd.vulns.high[host,{#VD.PRODUCT}]
+              key: vd.vulns.high[{#VD.TARGET},routeros]
               history: 90d
               trends: "0"
               value_type: UNSIGNED
@@ -409,11 +409,11 @@ zabbix_export:
                   parameters:
                     - 1d
               master_item:
-                key: vd.status.get[host,{#VD.PRODUCT}]
-            - uuid: 5f45f909f9c84e2abb51f849cdd9dc5c
+                key: vd.status.get[{#VD.TARGET},routeros]
+            - uuid: e40cbc252cbd493597fb6c3a88c0567e
               name: "RouterOS: Advisories: medium"
               type: DEPENDENT
-              key: vd.vulns.medium[host,{#VD.PRODUCT}]
+              key: vd.vulns.medium[{#VD.TARGET},routeros]
               history: 90d
               trends: "0"
               value_type: UNSIGNED
@@ -427,11 +427,11 @@ zabbix_export:
                   parameters:
                     - 1d
               master_item:
-                key: vd.status.get[host,{#VD.PRODUCT}]
-            - uuid: 5c1a483792784690a51f958c0d6b667a
+                key: vd.status.get[{#VD.TARGET},routeros]
+            - uuid: ec9b928ebfc04d8dae1289d2f35df2fc
               name: "RouterOS: Advisories: low"
               type: DEPENDENT
-              key: vd.vulns.low[host,{#VD.PRODUCT}]
+              key: vd.vulns.low[{#VD.TARGET},routeros]
               history: 90d
               trends: "0"
               value_type: UNSIGNED
@@ -445,11 +445,11 @@ zabbix_export:
                   parameters:
                     - 1d
               master_item:
-                key: vd.status.get[host,{#VD.PRODUCT}]
-            - uuid: 772fdd2582234dcba46606d66c76cee7
+                key: vd.status.get[{#VD.TARGET},routeros]
+            - uuid: 86b4c8c12f254c62bd52a3268c812d04
               name: "RouterOS: Worst advisory"
               type: DEPENDENT
-              key: vd.worst[host,{#VD.PRODUCT}]
+              key: vd.worst[{#VD.TARGET},routeros]
               history: 30d
               value_type: TEXT
               description: "The worst advisory affecting the installed version (KEV first, then the highest CVSS): id, severity, score and the release that fixes this version, with its link."
@@ -462,11 +462,11 @@ zabbix_export:
                   parameters:
                     - 1d
               master_item:
-                key: vd.status.get[host,{#VD.PRODUCT}]
-            - uuid: 83a51af8d5e74acbb3e72c687635bd51
+                key: vd.status.get[{#VD.TARGET},routeros]
+            - uuid: ba33acd4776244549fff495417776399
               name: "RouterOS: Other advisories"
               type: DEPENDENT
-              key: vd.others[host,{#VD.PRODUCT}]
+              key: vd.others[{#VD.TARGET},routeros]
               history: 30d
               value_type: TEXT
               description: The other affecting advisories, worst first, at most 10.
@@ -479,11 +479,11 @@ zabbix_export:
                   parameters:
                     - 1d
               master_item:
-                key: vd.status.get[host,{#VD.PRODUCT}]
-            - uuid: 1b1c0f1bb8c545f5aee07e0321099291
+                key: vd.status.get[{#VD.TARGET},routeros]
+            - uuid: 56127237bbc84735a44cb0c8d404c60c
               name: "RouterOS: Product data stale"
               type: DEPENDENT
-              key: vd.stale[host,{#VD.PRODUCT}]
+              key: vd.stale[{#VD.TARGET},routeros]
               history: 90d
               trends: "0"
               value_type: UNSIGNED
@@ -493,7 +493,7 @@ zabbix_export:
                 name: VersionDrift yes/no
               trigger_prototypes:
                 - uuid: 76f0821e2c7a40cb9b15196cdea5fcd1
-                  expression: last(/VersionDrift RouterOS/vd.stale[host,{#VD.PRODUCT}])=1
+                  expression: last(/VersionDrift RouterOS/vd.stale[{#VD.TARGET},routeros])=1
                   name: "RouterOS: VersionDrift has no fresh data on {#VD.PRODUCT}"
                   priority: INFO
                   description: "The product's sources failed in the last collections: new releases and advisories may be missing. See https://versiondrift.dev/status."
@@ -508,11 +508,11 @@ zabbix_export:
                   parameters:
                     - 1d
               master_item:
-                key: vd.status.get[host,{#VD.PRODUCT}]
-            - uuid: c5c3e69d4e7041a98b280f194440b098
+                key: vd.status.get[{#VD.TARGET},routeros]
+            - uuid: 7e7e33945497418c9afe01f1e33df3e8
               name: "RouterOS: VersionDrift data generated at"
               type: DEPENDENT
-              key: vd.generated[host,{#VD.PRODUCT}]
+              key: vd.generated[{#VD.TARGET},routeros]
               history: 90d
               trends: "0"
               value_type: UNSIGNED
@@ -531,20 +531,20 @@ zabbix_export:
                   parameters:
                     - 6h
               master_item:
-                key: vd.status.get[host,{#VD.PRODUCT}]
+                key: vd.status.get[{#VD.TARGET},routeros]
               trigger_prototypes:
                 - uuid: 41af462baf6b4a05bfc3c24bee6b112d
-                  expression: fuzzytime(/VersionDrift RouterOS/vd.generated[host,{#VD.PRODUCT}],{$VD.FEED.STALE})=0 or nodata(/VersionDrift RouterOS/vd.generated[host,{#VD.PRODUCT}],{$VD.FEED.STALE})=1
+                  expression: fuzzytime(/VersionDrift RouterOS/vd.generated[{#VD.TARGET},routeros],{$VD.FEED.STALE})=0 or nodata(/VersionDrift RouterOS/vd.generated[{#VD.TARGET},routeros],{$VD.FEED.STALE})=1
                   name: "RouterOS: the VersionDrift feed is not updated for more than {$VD.FEED.STALE} or is unavailable"
                   opdata: "Generated: {ITEM.LASTVALUE1}"
-                  priority: WARNING
+                  priority: INFO
                   description: Verdicts are only as fresh as the feed. Check that the server reaches {$VD.FEED.URL}, and https://versiondrift.dev/status.
                   tags:
                     - tag: scope
                       value: availability
           trigger_prototypes:
             - uuid: 265861b821d8422bbe424f078f97940a
-              expression: last(/VersionDrift RouterOS/vd.eol[host,{#VD.PRODUCT}])=1 and length(last(/VersionDrift RouterOS/vd.checked[host,{#VD.PRODUCT}]))>0
+              expression: last(/VersionDrift RouterOS/vd.eol[{#VD.TARGET},routeros])=1 and length(last(/VersionDrift RouterOS/vd.checked[{#VD.TARGET},routeros]))>0
               name: "RouterOS: the release branch is end-of-life"
               opdata: "Version: {ITEM.LASTVALUE2}"
               priority: AVERAGE
@@ -553,19 +553,19 @@ zabbix_export:
                 - tag: scope
                   value: security
             - uuid: 1f93bc161b8242bbac757bd7e1d966a7
-              expression: last(/VersionDrift RouterOS/vd.vulns[host,{#VD.PRODUCT}])>0 and last(/VersionDrift RouterOS/vd.cvss.max[host,{#VD.PRODUCT}])<{$VD.CVSS.HIGH:"{#VD.PRODUCT}"} and last(/VersionDrift RouterOS/vd.kev[host,{#VD.PRODUCT}])=0 and length(last(/VersionDrift RouterOS/vd.checked[host,{#VD.PRODUCT}]))>0
+              expression: last(/VersionDrift RouterOS/vd.vulns[{#VD.TARGET},routeros])>0 and last(/VersionDrift RouterOS/vd.cvss.max[{#VD.TARGET},routeros])<{$VD.CVSS.HIGH:"{#VD.PRODUCT}"} and last(/VersionDrift RouterOS/vd.kev[{#VD.TARGET},routeros])=0 and length(last(/VersionDrift RouterOS/vd.checked[{#VD.TARGET},routeros]))>0
               name: RouterOS is affected by known vulnerabilities
               opdata: "Version: {ITEM.LASTVALUE4}, advisories: {ITEM.LASTVALUE1}, max CVSS: {ITEM.LASTVALUE2}"
               priority: WARNING
               description: Advisories below the CVSS threshold affect the installed version. The "Worst advisory" item names the worst one and the release that fixes it.
               dependencies:
                 - name: RouterOS is affected by a vulnerability with CVSS ≥ {$VD.CVSS.HIGH:"{#VD.PRODUCT}"} or in CISA KEV
-                  expression: (last(/VersionDrift RouterOS/vd.cvss.max[host,{#VD.PRODUCT}])>={$VD.CVSS.HIGH:"{#VD.PRODUCT}"} or last(/VersionDrift RouterOS/vd.kev[host,{#VD.PRODUCT}])>0) and length(last(/VersionDrift RouterOS/vd.worst[host,{#VD.PRODUCT}]))>0 and length(last(/VersionDrift RouterOS/vd.checked[host,{#VD.PRODUCT}]))>0
+                  expression: (last(/VersionDrift RouterOS/vd.cvss.max[{#VD.TARGET},routeros])>={$VD.CVSS.HIGH:"{#VD.PRODUCT}"} or last(/VersionDrift RouterOS/vd.kev[{#VD.TARGET},routeros])>0) and length(last(/VersionDrift RouterOS/vd.worst[{#VD.TARGET},routeros]))>0 and length(last(/VersionDrift RouterOS/vd.checked[{#VD.TARGET},routeros]))>0
               tags:
                 - tag: scope
                   value: security
             - uuid: 37022189fd6543958b63d7076c0e52a9
-              expression: (last(/VersionDrift RouterOS/vd.cvss.max[host,{#VD.PRODUCT}])>={$VD.CVSS.HIGH:"{#VD.PRODUCT}"} or last(/VersionDrift RouterOS/vd.kev[host,{#VD.PRODUCT}])>0) and length(last(/VersionDrift RouterOS/vd.worst[host,{#VD.PRODUCT}]))>0 and length(last(/VersionDrift RouterOS/vd.checked[host,{#VD.PRODUCT}]))>0
+              expression: (last(/VersionDrift RouterOS/vd.cvss.max[{#VD.TARGET},routeros])>={$VD.CVSS.HIGH:"{#VD.PRODUCT}"} or last(/VersionDrift RouterOS/vd.kev[{#VD.TARGET},routeros])>0) and length(last(/VersionDrift RouterOS/vd.worst[{#VD.TARGET},routeros]))>0 and length(last(/VersionDrift RouterOS/vd.checked[{#VD.TARGET},routeros]))>0
               name: RouterOS is affected by a vulnerability with CVSS ≥ {$VD.CVSS.HIGH:"{#VD.PRODUCT}"} or in CISA KEV
               opdata: "Version: {ITEM.LASTVALUE4}, max CVSS: {ITEM.LASTVALUE1}, KEV: {ITEM.LASTVALUE2}, worst: {ITEM.LASTVALUE3}"
               priority: HIGH
@@ -574,7 +574,7 @@ zabbix_export:
                 - tag: scope
                   value: security
             - uuid: 4919998bd70047f0a84fbf9218c1f10e
-              expression: last(/VersionDrift RouterOS/vd.newer[host,{#VD.PRODUCT}])>0 and {$VD.UPDATE.ALERT:"{#VD.PRODUCT}"}=1 and length(last(/VersionDrift RouterOS/vd.latest.track[host,{#VD.PRODUCT}]))>0 and length(last(/VersionDrift RouterOS/vd.checked[host,{#VD.PRODUCT}]))>0
+              expression: last(/VersionDrift RouterOS/vd.newer[{#VD.TARGET},routeros])>0 and {$VD.UPDATE.ALERT:"{#VD.PRODUCT}"}=1 and length(last(/VersionDrift RouterOS/vd.latest.track[{#VD.TARGET},routeros]))>0 and length(last(/VersionDrift RouterOS/vd.checked[{#VD.TARGET},routeros]))>0
               name: "RouterOS: an update is available in its track"
               opdata: "Version: {ITEM.LASTVALUE3}, newer releases: {ITEM.LASTVALUE1}, latest: {ITEM.LASTVALUE2}"
               priority: INFO
@@ -583,7 +583,7 @@ zabbix_export:
                 - tag: scope
                   value: notice
             - uuid: 3ac40cef52054580bcab166a3cfa532e
-              expression: last(/VersionDrift RouterOS/vd.major[host,{#VD.PRODUCT}])=1 and {$VD.MAJOR.ALERT:"{#VD.PRODUCT}"}=1 and length(last(/VersionDrift RouterOS/vd.latest[host,{#VD.PRODUCT}]))>0 and length(last(/VersionDrift RouterOS/vd.eol.date[host,{#VD.PRODUCT}]))=0
+              expression: last(/VersionDrift RouterOS/vd.major[{#VD.TARGET},routeros])=1 and {$VD.MAJOR.ALERT:"{#VD.PRODUCT}"}=1 and length(last(/VersionDrift RouterOS/vd.latest[{#VD.TARGET},routeros]))>0 and length(last(/VersionDrift RouterOS/vd.eol.date[{#VD.TARGET},routeros]))=0
               name: "RouterOS: a new major release is available"
               opdata: "Latest: {ITEM.LASTVALUE2}"
               priority: INFO
@@ -592,7 +592,7 @@ zabbix_export:
                 - tag: scope
                   value: notice
             - uuid: 6f1b1a2fe30444ed975747c599d3539e
-              expression: length(last(/VersionDrift RouterOS/vd.eol.date[host,{#VD.PRODUCT}]))>0 and last(/VersionDrift RouterOS/vd.eol[host,{#VD.PRODUCT}])=0 and last(/VersionDrift RouterOS/vd.eol.days[host,{#VD.PRODUCT}])<{$VD.MAJOR.EOL.LEAD:"{#VD.PRODUCT}"} and length(last(/VersionDrift RouterOS/vd.latest[host,{#VD.PRODUCT}]))>0 and length(last(/VersionDrift RouterOS/vd.checked[host,{#VD.PRODUCT}]))>0
+              expression: length(last(/VersionDrift RouterOS/vd.eol.date[{#VD.TARGET},routeros]))>0 and last(/VersionDrift RouterOS/vd.eol[{#VD.TARGET},routeros])=0 and last(/VersionDrift RouterOS/vd.eol.days[{#VD.TARGET},routeros])<{$VD.MAJOR.EOL.LEAD:"{#VD.PRODUCT}"} and length(last(/VersionDrift RouterOS/vd.latest[{#VD.TARGET},routeros]))>0 and length(last(/VersionDrift RouterOS/vd.checked[{#VD.TARGET},routeros]))>0
               name: "RouterOS: its release branch ends support on {ITEM.LASTVALUE1}"
               opdata: "Version: {ITEM.LASTVALUE5}, days left: {ITEM.LASTVALUE3}, latest: {ITEM.LASTVALUE4}"
               priority: WARNING
@@ -609,11 +609,10 @@ zabbix_export:
                   var d = JSON.parse(value);
                   var rows = [];
                   if (d.product && d.version) {
-                    // Macro names built from parts: the parent discovery must not read them as its own macros.
                     var row = {};
                     row['{' + '#VD.PRODUCT}'] = d.product;
                     row['{' + '#VD.VERSION}'] = d.version;
-                    row['{' + '#VD.IMAGE}'] = d.name;
+                    row['{' + '#VD.TARGET}'] = 'host';
                     rows.push(row);
                   }
                   return JSON.stringify(rows);

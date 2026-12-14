@@ -1,0 +1,685 @@
+zabbix_export:
+  version: "8.0"
+  template_groups:
+    - uuid: a571c0d144b14fd4a87a9d9b2aa9fcd6
+      name: Templates/Applications
+  templates:
+    - uuid: 6789b2f707154e1494b3911983a19205
+      template: VersionDrift Windows Server
+      name: VersionDrift Windows Server
+      description: |-
+        How far Windows Server on this host has drifted from upstream: the installed version, the latest release, the advisories that affect it (CVSS, CISA KEV) and the end of life of its branch — from the VersionDrift feed (https://versiondrift.dev).
+
+        The version is read by the template's own items (registry CurrentBuild.UBR). Needs a Zabbix server or proxy that reaches the feed (the VD.FEED.URL macro). Setup and macros: https://github.com/DamirManyapov/versiondrift/tree/main/integrations/zabbix
+
+        For Windows Server only: a desktop Windows build is not in the feed and gets the status "version not in feed". Needs a Zabbix agent that knows registry.data (6.2 or newer), checked passively.
+      vendor:
+        name: VersionDrift
+        version: 8.0-1
+      groups:
+        - name: Templates/Applications
+      items:
+        - uuid: 3c09ee33b15c413dada750841ed423ee
+          name: "Windows Server: VersionDrift mapping (raw)"
+          type: CALCULATED
+          key: vd.info[windows-server]
+          delay: "{$VD.VERSION.INTERVAL}"
+          history: "0"
+          value_type: TEXT
+          params: concat(last(//registry.data["HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion","CurrentBuild"]),".",last(//registry.data["HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion","UBR"]))
+          description: registry CurrentBuild.UBR, reduced to product and version. Not supported while the host has no such item or it has no value.
+          preprocessing:
+            - type: JAVASCRIPT
+              parameters:
+                - |-
+                  var raw = String(value).replace(/^\s+|\s+$/g, '');
+                  var m = new RegExp("^(\\d{5}\\.\\d+)$").exec(raw);
+                  var out = { product: "windows-server", version: '', source: "registry CurrentBuild.UBR" };
+                  if (m && /^[0-9A-Za-z][0-9A-Za-z.+~:_-]*$/.test(m[1])) out.version = m[1];
+                  else out.source = 'version unknown';
+                  return JSON.stringify(out);
+          tags:
+            - tag: component
+              value: raw
+            - tag: product
+              value: windows-server
+        - uuid: 6b8784c54dea40128642ff31f32da527
+          name: "Windows Server: OS build"
+          key: registry.data["HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion","CurrentBuild"]
+          delay: "{$VD.VERSION.INTERVAL}"
+          history: 30d
+          value_type: CHAR
+          description: The build of the installed Windows version (14393 = Server 2016, 17763 = 2019, 20348 = 2022, 26100 = 2025).
+          preprocessing:
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1d
+          tags: &a1
+            - tag: component
+              value: versiondrift
+            - tag: product
+              value: windows-server
+        - uuid: 3c061f6aa75045f2bb16ad222f724068
+          name: "Windows Server: update build revision"
+          key: registry.data["HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion","UBR"]
+          delay: "{$VD.VERSION.INTERVAL}"
+          history: 30d
+          value_type: CHAR
+          description: "The update build revision (UBR): it grows with every cumulative update."
+          preprocessing:
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1d
+          tags: *a1
+        - uuid: d63daf55ff054e5da1fc0726abd9af8a
+          name: "Windows Server: Installed version"
+          type: DEPENDENT
+          key: vd.version[windows-server]
+          history: 30d
+          value_type: CHAR
+          description: The installed version as VersionDrift reads it; empty when the source value does not read as a version.
+          tags: *a1
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.version
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1d
+          master_item:
+            key: vd.info[windows-server]
+        - uuid: b1a075c6a2f94abdb2221186de6a9d54
+          name: "Windows Server: Version source"
+          type: DEPENDENT
+          key: vd.mapping[windows-server]
+          history: 30d
+          value_type: CHAR
+          description: 'The item the version came from, or "version unknown": then there is no verdict and no problem.'
+          tags: *a1
+          preprocessing:
+            - type: JSONPATH
+              parameters:
+                - $.source
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1d
+          master_item:
+            key: vd.info[windows-server]
+      discovery_rules:
+        - uuid: aab5397e9f3c4ccdb718718c2880c867
+          name: "VersionDrift: Windows Server verdict"
+          type: DEPENDENT
+          key: vd.discovery[windows-server]
+          description: "One row when the version is known: the product's status-table items."
+          item_prototypes:
+            - uuid: 9400778f8a48487480acf88a0ce7ef7d
+              name: "Windows Server: VersionDrift status table (raw)"
+              type: HTTP_AGENT
+              key: vd.status.get[{#VD.TARGET},windows-server]
+              delay: "{$VD.STATUS.INTERVAL}"
+              history: "0"
+              value_type: TEXT
+              timeout: 15s
+              url: "{$VD.FEED.URL}/status/{#VD.PRODUCT}.json"
+              description: The verdict on every stable release of {#VD.PRODUCT} (v1/status/{#VD.PRODUCT}.json), reduced to the one on {#VD.VERSION}.
+              preprocessing:
+                - type: JAVASCRIPT
+                  parameters:
+                    - |-
+                      var VERSION = '{#VD.VERSION}';
+                      var table = JSON.parse(value);
+                      var v = table.versions && Object.prototype.hasOwnProperty.call(table.versions, VERSION) ? table.versions[VERSION] : null;
+                      function advisory(a) {
+                        var parts = [a.severity];
+                        if (typeof a.cvss === 'number') parts.push('CVSS ' + a.cvss);
+                        if (a.kev) parts.push('CISA KEV');
+                        if (a.fixedIn) parts.push('fixed in ' + a.fixedIn);
+                        return a.id + ' (' + parts.join(', ') + ') ' + a.url;
+                      }
+                      var out = {
+                        generatedAt: Math.floor(Date.parse(table.generatedAt) / 1000),
+                        stale: table.stale ? 1 : 0,
+                        version: VERSION,
+                        latest: table.latest || '',
+                        status: v ? v.status : 'version not in feed',
+                        track: v ? v.track : '',
+                        latestInTrack: v && v.latestInTrack ? v.latestInTrack : '',
+                        newerInTrack: v ? v.newerInTrack : 0,
+                        newMajor: v && v.otherTrackNewer ? 1 : 0,
+                        eol: v && v.eol ? 1 : 0,
+                        eolDate: v && v.eolDate ? v.eolDate : '',
+                        maxCvss: v && typeof v.maxCvss === 'number' ? v.maxCvss : 0,
+                        kev: v ? v.kevIds.length : 0,
+                        vulns: v ? v.vulns : { total: 0, critical: 0, high: 0, medium: 0, low: 0, unknown: 0 },
+                        worst: v && v.worst ? advisory(v.worst) : '',
+                        others: v ? v.others.join(', ') : ''
+                      };
+                      // Days left until the branch's end of life (0 once reached); left out when the date is unknown.
+                      if (v && v.eolDate)
+                        out.eolDays = Math.max(0, Math.ceil((Date.parse(v.eolDate + 'T00:00:00Z') - new Date().getTime()) / 86400000));
+                      return JSON.stringify(out);
+              tags:
+                - tag: component
+                  value: raw
+                - tag: product
+                  value: "{#VD.PRODUCT}"
+            - uuid: 1117992e5f75447d8831960ffb82da08
+              name: "Windows Server: Checked version"
+              type: DEPENDENT
+              key: vd.checked[{#VD.TARGET},windows-server]
+              history: 30d
+              value_type: CHAR
+              description: "The version the verdict is on: the installed version at the time of the last check. Triggers show it in their operational data."
+              tags: &a2
+                - tag: component
+                  value: versiondrift
+                - tag: product
+                  value: "{#VD.PRODUCT}"
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.version
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: vd.status.get[{#VD.TARGET},windows-server]
+            - uuid: 660112f5dea24333b07386ed95542131
+              name: "Windows Server: VersionDrift status"
+              type: DEPENDENT
+              key: vd.status[{#VD.TARGET},windows-server]
+              history: 30d
+              value_type: CHAR
+              description: critical, eol, update or ok as VersionDrift computes it with its default settings (CVSS 7.0); "version not in feed" when the feed has no such stable release of the product (a pre-release, a build of its own, a version newer than the last collection).
+              tags: *a2
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.status
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: vd.status.get[{#VD.TARGET},windows-server]
+            - uuid: 60a462a055c3414dac23c8f0eae330f7
+              name: "Windows Server: Track"
+              type: DEPENDENT
+              key: vd.track[{#VD.TARGET},windows-server]
+              history: 30d
+              value_type: CHAR
+              description: The release line the installed version belongs to.
+              tags: *a2
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.track
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: vd.status.get[{#VD.TARGET},windows-server]
+            - uuid: 50852e02e4344101a190c5381b64d66f
+              name: "Windows Server: Latest in track"
+              type: DEPENDENT
+              key: vd.latest.track[{#VD.TARGET},windows-server]
+              history: 30d
+              value_type: CHAR
+              description: The newest release of the installed version's track.
+              tags: *a2
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.latestInTrack
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: vd.status.get[{#VD.TARGET},windows-server]
+            - uuid: 2470cd0c44d14a8ca3f4022ee967b0b8
+              name: "Windows Server: Latest release"
+              type: DEPENDENT
+              key: vd.latest[{#VD.TARGET},windows-server]
+              history: 30d
+              value_type: CHAR
+              description: The newest stable release of the product, in any track.
+              tags: *a2
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.latest
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: vd.status.get[{#VD.TARGET},windows-server]
+            - uuid: 93b76d43128c4a5db8adb7c2bbf2a4fd
+              name: "Windows Server: Newer releases in track"
+              type: DEPENDENT
+              key: vd.newer[{#VD.TARGET},windows-server]
+              history: 90d
+              trends: "0"
+              value_type: UNSIGNED
+              description: Releases newer than the installed one in its track.
+              tags: *a2
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.newerInTrack
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: vd.status.get[{#VD.TARGET},windows-server]
+            - uuid: a47efa09989148669ffdfeceb577a3ca
+              name: "Windows Server: New major available"
+              type: DEPENDENT
+              key: vd.major[{#VD.TARGET},windows-server]
+              history: 90d
+              trends: "0"
+              value_type: UNSIGNED
+              description: "A newer release exists outside the installed version's track: a new major line."
+              tags: *a2
+              valuemap:
+                name: VersionDrift yes/no
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.newMajor
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: vd.status.get[{#VD.TARGET},windows-server]
+            - uuid: 5f521f03b3a64bd9b3e51d9e2051eaf3
+              name: "Windows Server: End of life"
+              type: DEPENDENT
+              key: vd.eol[{#VD.TARGET},windows-server]
+              history: 90d
+              trends: "0"
+              value_type: UNSIGNED
+              description: The installed version's release branch is end-of-life.
+              tags: *a2
+              valuemap:
+                name: VersionDrift yes/no
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.eol
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: vd.status.get[{#VD.TARGET},windows-server]
+            - uuid: babd2f7c547345b0a3587553b4cb3be7
+              name: "Windows Server: End of life date"
+              type: DEPENDENT
+              key: vd.eol.date[{#VD.TARGET},windows-server]
+              history: 30d
+              value_type: CHAR
+              description: When the installed version's release branch reaches (or reached) end of life; empty when unknown.
+              tags: *a2
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.eolDate
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: vd.status.get[{#VD.TARGET},windows-server]
+            - uuid: fe76ced767a649deb6943a198bcd5a89
+              name: "Windows Server: Days to end of life"
+              type: DEPENDENT
+              key: vd.eol.days[{#VD.TARGET},windows-server]
+              history: 90d
+              trends: "0"
+              value_type: UNSIGNED
+              description: Days left until the installed version's release branch reaches end of life, 0 once it has; no data when the date is unknown.
+              tags: *a2
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.eolDays
+                  error_handler: DISCARD_VALUE
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: vd.status.get[{#VD.TARGET},windows-server]
+            - uuid: 6aad81fade084993916c64d3f10f7c04
+              name: "Windows Server: Max CVSS"
+              type: DEPENDENT
+              key: vd.cvss.max[{#VD.TARGET},windows-server]
+              history: 90d
+              trends: "0"
+              value_type: FLOAT
+              description: The highest CVSS score among the advisories that affect the installed version; 0 when none does.
+              tags: *a2
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.maxCvss
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: vd.status.get[{#VD.TARGET},windows-server]
+            - uuid: 22e2edb8a1984fd2a6752864335a327a
+              name: "Windows Server: Advisories in CISA KEV"
+              type: DEPENDENT
+              key: vd.kev[{#VD.TARGET},windows-server]
+              history: 90d
+              trends: "0"
+              value_type: UNSIGNED
+              description: Advisories affecting the installed version that are known to be exploited (CISA KEV).
+              tags: *a2
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.kev
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: vd.status.get[{#VD.TARGET},windows-server]
+            - uuid: 57abcfc8b91b49289d25670a87698ffe
+              name: "Windows Server: Advisories"
+              type: DEPENDENT
+              key: vd.vulns[{#VD.TARGET},windows-server]
+              history: 90d
+              trends: "0"
+              value_type: UNSIGNED
+              description: Security advisories affecting the installed version.
+              tags: *a2
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.vulns.total
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: vd.status.get[{#VD.TARGET},windows-server]
+            - uuid: 469c750341664c15b03cb08b9caa9f71
+              name: "Windows Server: Advisories: critical"
+              type: DEPENDENT
+              key: vd.vulns.critical[{#VD.TARGET},windows-server]
+              history: 90d
+              trends: "0"
+              value_type: UNSIGNED
+              description: Affecting advisories of critical severity.
+              tags: *a2
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.vulns.critical
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: vd.status.get[{#VD.TARGET},windows-server]
+            - uuid: 9f79779f41484d538cf565001a7bda12
+              name: "Windows Server: Advisories: high"
+              type: DEPENDENT
+              key: vd.vulns.high[{#VD.TARGET},windows-server]
+              history: 90d
+              trends: "0"
+              value_type: UNSIGNED
+              description: Affecting advisories of high severity.
+              tags: *a2
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.vulns.high
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: vd.status.get[{#VD.TARGET},windows-server]
+            - uuid: cbc59e17ecb240229686e54d82aba07e
+              name: "Windows Server: Advisories: medium"
+              type: DEPENDENT
+              key: vd.vulns.medium[{#VD.TARGET},windows-server]
+              history: 90d
+              trends: "0"
+              value_type: UNSIGNED
+              description: Affecting advisories of medium severity.
+              tags: *a2
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.vulns.medium
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: vd.status.get[{#VD.TARGET},windows-server]
+            - uuid: 425b1138fbf74b799292fdcc6ca90c01
+              name: "Windows Server: Advisories: low"
+              type: DEPENDENT
+              key: vd.vulns.low[{#VD.TARGET},windows-server]
+              history: 90d
+              trends: "0"
+              value_type: UNSIGNED
+              description: Affecting advisories of low severity.
+              tags: *a2
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.vulns.low
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: vd.status.get[{#VD.TARGET},windows-server]
+            - uuid: 0d1360083b06477e8cac43da90088295
+              name: "Windows Server: Worst advisory"
+              type: DEPENDENT
+              key: vd.worst[{#VD.TARGET},windows-server]
+              history: 30d
+              value_type: TEXT
+              description: "The worst advisory affecting the installed version (KEV first, then the highest CVSS): id, severity, score and the release that fixes this version, with its link."
+              tags: *a2
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.worst
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: vd.status.get[{#VD.TARGET},windows-server]
+            - uuid: 6f70c8d0692d4ce285aeb5a5d7a62bc2
+              name: "Windows Server: Other advisories"
+              type: DEPENDENT
+              key: vd.others[{#VD.TARGET},windows-server]
+              history: 30d
+              value_type: TEXT
+              description: The other affecting advisories, worst first, at most 10.
+              tags: *a2
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.others
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: vd.status.get[{#VD.TARGET},windows-server]
+            - uuid: e36755c529944a19901ac3a20227a63f
+              name: "Windows Server: Product data stale"
+              type: DEPENDENT
+              key: vd.stale[{#VD.TARGET},windows-server]
+              history: 90d
+              trends: "0"
+              value_type: UNSIGNED
+              description: "VersionDrift could not collect this product recently: the verdict is from its last good data."
+              tags: *a2
+              valuemap:
+                name: VersionDrift yes/no
+              trigger_prototypes:
+                - uuid: 4efda3b16cdb4634a0557ffe81241866
+                  expression: last(/VersionDrift Windows Server/vd.stale[{#VD.TARGET},windows-server])=1
+                  name: "Windows Server: VersionDrift has no fresh data on {#VD.PRODUCT}"
+                  priority: INFO
+                  description: "The product's sources failed in the last collections: new releases and advisories may be missing. See https://versiondrift.dev/status."
+                  tags:
+                    - tag: scope
+                      value: notice
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.stale
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 1d
+              master_item:
+                key: vd.status.get[{#VD.TARGET},windows-server]
+            - uuid: 83fc7395725a41acb8c27c4378192a14
+              name: "Windows Server: VersionDrift data generated at"
+              type: DEPENDENT
+              key: vd.generated[{#VD.TARGET},windows-server]
+              history: 90d
+              trends: "0"
+              value_type: UNSIGNED
+              description: When the product's status table was generated (daily on feed.versiondrift.dev).
+              units: unixtime
+              tags:
+                - tag: component
+                  value: versiondrift
+                - tag: product
+                  value: "{#VD.PRODUCT}"
+              preprocessing:
+                - type: JSONPATH
+                  parameters:
+                    - $.generatedAt
+                - type: DISCARD_UNCHANGED_HEARTBEAT
+                  parameters:
+                    - 6h
+              master_item:
+                key: vd.status.get[{#VD.TARGET},windows-server]
+              trigger_prototypes:
+                - uuid: ee787393fd97494dbbc0fe6de921bc87
+                  expression: fuzzytime(/VersionDrift Windows Server/vd.generated[{#VD.TARGET},windows-server],{$VD.FEED.STALE})=0 or nodata(/VersionDrift Windows Server/vd.generated[{#VD.TARGET},windows-server],{$VD.FEED.STALE})=1
+                  name: "Windows Server: the VersionDrift feed is not updated for more than {$VD.FEED.STALE} or is unavailable"
+                  opdata: "Generated: {ITEM.LASTVALUE1}"
+                  priority: INFO
+                  description: Verdicts are only as fresh as the feed. Check that the server reaches {$VD.FEED.URL}, and https://versiondrift.dev/status.
+                  tags:
+                    - tag: scope
+                      value: availability
+          trigger_prototypes:
+            - uuid: 4bf78a49a9ba4413be75327c747c5345
+              expression: last(/VersionDrift Windows Server/vd.eol[{#VD.TARGET},windows-server])=1 and length(last(/VersionDrift Windows Server/vd.checked[{#VD.TARGET},windows-server]))>0
+              name: "Windows Server: the release branch is end-of-life"
+              opdata: "Version: {ITEM.LASTVALUE2}"
+              priority: AVERAGE
+              description: 'The vendor no longer supports the release branch of the installed version: move to a supported one. See the "End of life date" item.'
+              tags:
+                - tag: scope
+                  value: security
+            - uuid: d0e25fa7631d4a24b8e1ec2039021459
+              expression: last(/VersionDrift Windows Server/vd.vulns[{#VD.TARGET},windows-server])>0 and last(/VersionDrift Windows Server/vd.cvss.max[{#VD.TARGET},windows-server])<{$VD.CVSS.HIGH:"{#VD.PRODUCT}"} and last(/VersionDrift Windows Server/vd.kev[{#VD.TARGET},windows-server])=0 and length(last(/VersionDrift Windows Server/vd.checked[{#VD.TARGET},windows-server]))>0
+              name: Windows Server is affected by known vulnerabilities
+              opdata: "Version: {ITEM.LASTVALUE4}, advisories: {ITEM.LASTVALUE1}, max CVSS: {ITEM.LASTVALUE2}"
+              priority: WARNING
+              description: Advisories below the CVSS threshold affect the installed version. The "Worst advisory" item names the worst one and the release that fixes it.
+              dependencies:
+                - name: Windows Server is affected by a vulnerability with CVSS ≥ {$VD.CVSS.HIGH:"{#VD.PRODUCT}"} or in CISA KEV
+                  expression: (last(/VersionDrift Windows Server/vd.cvss.max[{#VD.TARGET},windows-server])>={$VD.CVSS.HIGH:"{#VD.PRODUCT}"} or last(/VersionDrift Windows Server/vd.kev[{#VD.TARGET},windows-server])>0) and length(last(/VersionDrift Windows Server/vd.worst[{#VD.TARGET},windows-server]))>0 and length(last(/VersionDrift Windows Server/vd.checked[{#VD.TARGET},windows-server]))>0
+              tags:
+                - tag: scope
+                  value: security
+            - uuid: 37444fc8d11949f88bdc52ea2ca82a61
+              expression: (last(/VersionDrift Windows Server/vd.cvss.max[{#VD.TARGET},windows-server])>={$VD.CVSS.HIGH:"{#VD.PRODUCT}"} or last(/VersionDrift Windows Server/vd.kev[{#VD.TARGET},windows-server])>0) and length(last(/VersionDrift Windows Server/vd.worst[{#VD.TARGET},windows-server]))>0 and length(last(/VersionDrift Windows Server/vd.checked[{#VD.TARGET},windows-server]))>0
+              name: Windows Server is affected by a vulnerability with CVSS ≥ {$VD.CVSS.HIGH:"{#VD.PRODUCT}"} or in CISA KEV
+              opdata: "Version: {ITEM.LASTVALUE4}, max CVSS: {ITEM.LASTVALUE1}, KEV: {ITEM.LASTVALUE2}, worst: {ITEM.LASTVALUE3}"
+              priority: HIGH
+              description: 'An advisory with a CVSS score at or above {$VD.CVSS.HIGH}, or one known to be exploited (CISA KEV), affects the installed version. Update to the release named in "fixed in". The threshold can be set per product: the VD.CVSS.HIGH macro with the product id (windows-server) as context.'
+              tags:
+                - tag: scope
+                  value: security
+            - uuid: f9c89d88ecc4469f857bc93460978974
+              expression: last(/VersionDrift Windows Server/vd.newer[{#VD.TARGET},windows-server])>0 and {$VD.UPDATE.ALERT:"{#VD.PRODUCT}"}=1 and length(last(/VersionDrift Windows Server/vd.latest.track[{#VD.TARGET},windows-server]))>0 and length(last(/VersionDrift Windows Server/vd.checked[{#VD.TARGET},windows-server]))>0
+              name: "Windows Server: an update is available in its track"
+              opdata: "Version: {ITEM.LASTVALUE3}, newer releases: {ITEM.LASTVALUE1}, latest: {ITEM.LASTVALUE2}"
+              priority: INFO
+              description: Newer releases exist in the installed version's track. Silence it for one product by setting the VD.UPDATE.ALERT macro with the product id (windows-server) as context to 0 (vulnerabilities and end of life still alert).
+              tags:
+                - tag: scope
+                  value: notice
+            - uuid: 9af6bfb893cc4e56965bb90f6f88964f
+              expression: last(/VersionDrift Windows Server/vd.major[{#VD.TARGET},windows-server])=1 and {$VD.MAJOR.ALERT:"{#VD.PRODUCT}"}=1 and length(last(/VersionDrift Windows Server/vd.latest[{#VD.TARGET},windows-server]))>0 and length(last(/VersionDrift Windows Server/vd.eol.date[{#VD.TARGET},windows-server]))=0
+              name: "Windows Server: a new major release is available"
+              opdata: "Latest: {ITEM.LASTVALUE2}"
+              priority: INFO
+              description: A newer release line than the installed one exists, and VersionDrift does not know how long the installed line is supported. (When it does, "ends support soon" warns ahead of the end of life instead.) Silence it for one product by setting the VD.MAJOR.ALERT macro with the product id (windows-server) as context to 0, or for all by setting the macro itself to 0.
+              tags:
+                - tag: scope
+                  value: notice
+            - uuid: 05fecdb9836c4493b13d3fa7fec1ed7b
+              expression: length(last(/VersionDrift Windows Server/vd.eol.date[{#VD.TARGET},windows-server]))>0 and last(/VersionDrift Windows Server/vd.eol[{#VD.TARGET},windows-server])=0 and last(/VersionDrift Windows Server/vd.eol.days[{#VD.TARGET},windows-server])<{$VD.MAJOR.EOL.LEAD:"{#VD.PRODUCT}"} and length(last(/VersionDrift Windows Server/vd.latest[{#VD.TARGET},windows-server]))>0 and length(last(/VersionDrift Windows Server/vd.checked[{#VD.TARGET},windows-server]))>0
+              name: "Windows Server: its release branch ends support on {ITEM.LASTVALUE1}"
+              opdata: "Version: {ITEM.LASTVALUE5}, days left: {ITEM.LASTVALUE3}, latest: {ITEM.LASTVALUE4}"
+              priority: WARNING
+              description: "The release branch of the installed version reaches end of life within the VD.MAJOR.EOL.LEAD macro (days, default 180): plan the move to a supported line (the latest release is in the operational data). When the date passes, the end-of-life problem (Average) takes over. Set the macro to 0, for one product with the product id as context, to silence it."
+              tags:
+                - tag: scope
+                  value: notice
+          master_item:
+            key: vd.info[windows-server]
+          preprocessing:
+            - type: JAVASCRIPT
+              parameters:
+                - |-
+                  var d = JSON.parse(value);
+                  var rows = [];
+                  if (d.product && d.version) {
+                    var row = {};
+                    row['{' + '#VD.PRODUCT}'] = d.product;
+                    row['{' + '#VD.VERSION}'] = d.version;
+                    row['{' + '#VD.TARGET}'] = 'host';
+                    rows.push(row);
+                  }
+                  return JSON.stringify(rows);
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1h
+      tags:
+        - tag: class
+          value: software
+        - tag: target
+          value: versiondrift
+      macros:
+        - macro: "{$VD.FEED.URL}"
+          value: https://feed.versiondrift.dev/v1
+          description: The feed, without a trailing slash; a self-hosted VersionDrift serves its verified mirror at https://<instance>/feed/v1.
+        - macro: "{$VD.FEED.STALE}"
+          value: 2d
+          description: Alert when the feed is older than this, or unavailable for this long.
+        - macro: "{$VD.CVSS.HIGH}"
+          value: "7"
+          description: 'CVSS score from which an affecting advisory raises a High problem (below it: Warning). Per product: {$VD.CVSS.HIGH:"windows-server"}.'
+        - macro: "{$VD.UPDATE.ALERT}"
+          value: "1"
+          description: Set to 0 to silence "update available in its track" ({$VD.UPDATE.ALERT:"windows-server"}=0 for this product only).
+        - macro: "{$VD.MAJOR.ALERT}"
+          value: "1"
+          description: Set to 0 to silence "a new major release is available" ({$VD.MAJOR.ALERT:"windows-server"} for this product only). It fires only for branches without a known end of life.
+        - macro: "{$VD.MAJOR.EOL.LEAD}"
+          value: "180"
+          description: Days before the end of life of the installed branch from which "its release branch ends support" warns. 0 turns it off ({$VD.MAJOR.EOL.LEAD:"windows-server"} for this product only).
+        - macro: "{$VD.STATUS.INTERVAL}"
+          value: 1h
+          description: How often the status table is fetched (a few kB compressed, cached by the CDN). A new version gets its verdict at the next fetch.
+        - macro: "{$VD.VERSION.INTERVAL}"
+          value: 15m
+          description: How often the installed version is read from the source item.
+      valuemaps:
+        - uuid: 892fe01e18e2414ebfe14045ec86d068
+          name: VersionDrift yes/no
+          mappings:
+            - value: "0"
+              newvalue: No
+            - value: "1"
+              newvalue: Yes

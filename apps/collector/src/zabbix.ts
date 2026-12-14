@@ -805,15 +805,25 @@ const hostMacros = (product: string, majorAlert: string): Obj[] => [
   },
 ];
 
-/** Software on the host itself: the stock template's item that holds its version, and how to read it. */
+/** An agent item a host template brings itself, when no stock template has the version. */
+interface OwnItem {
+  key: string;
+  name: string;
+  description: string;
+}
+
+/** Software on the host itself: where its version is in Zabbix, and how to read it. */
 export interface HostProduct {
   product: string;
   /** In item and trigger names: "RouterOS". */
   label: string;
-  /** Key of the item with the version, on the same host. */
+  /** Formula of the calculated item that gives the raw version: last(//key) of a stock or own item. */
+  formula: string;
+  /** What "Version source" names: the key(s) the version came from. */
   source: string;
-  /** The stock template that has it, for the description. */
-  stock: string;
+  /** The stock template whose item the formula reads; without one the template brings `own` items. */
+  stock?: string;
+  own?: OwnItem[];
   /** First capture group: the version as the feed writes it. */
   regex: string;
   /**
@@ -821,21 +831,79 @@ export interface HostProduct {
    * outside the track" is no news (RouterOS long-term always has a newer stable).
    */
   majorAlert?: '0';
+  /** One more paragraph for the template's description. */
+  note?: string;
 }
+
+const WINDOWS_KEY = String.raw`HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion`;
+const WINDOWS_BUILD = `registry.data["${WINDOWS_KEY}","CurrentBuild"]`;
+const WINDOWS_UBR = `registry.data["${WINDOWS_KEY}","UBR"]`;
+// Quoted, as the container template does: a different key from a stock or local item on the same file.
+const DEBIAN_VERSION = 'vfs.file.contents["/etc/debian_version"]';
 
 export const HOST_PRODUCTS: HostProduct[] = [
   {
     product: 'routeros',
     label: 'RouterOS',
+    formula: 'last(//system.sw.os[mtxrLicVersion.0])',
     source: 'system.sw.os[mtxrLicVersion.0]',
     stock: 'Mikrotik by SNMP',
     regex: String.raw`^(\d+\.\d+(?:\.\d+)?(?:rc\d+)?)\b`,
     majorAlert: '0',
   },
+  {
+    product: 'windows-server',
+    label: 'Windows Server',
+    // system.sw.os of "Windows by Zabbix agent" has the update build revision on some versions only (2016 yes,
+    // 2019 no), so the build and the revision are read from the registry.
+    formula: `concat(last(//${WINDOWS_BUILD}),".",last(//${WINDOWS_UBR}))`,
+    source: 'registry CurrentBuild.UBR',
+    own: [
+      {
+        key: WINDOWS_BUILD,
+        name: 'Windows Server: OS build',
+        description:
+          'The build of the installed Windows version (14393 = Server 2016, 17763 = 2019, 20348 = 2022, 26100 = 2025).',
+      },
+      {
+        key: WINDOWS_UBR,
+        name: 'Windows Server: update build revision',
+        description: 'The update build revision (UBR): it grows with every cumulative update.',
+      },
+    ],
+    regex: String.raw`^(\d{5}\.\d+)$`,
+    note: 'For Windows Server only: a desktop Windows build is not in the feed and gets the status "version not in feed". Needs a Zabbix agent that knows registry.data (6.2 or newer), checked passively.',
+  },
+  {
+    product: 'debian',
+    label: 'Debian',
+    formula: `last(//${DEBIAN_VERSION})`,
+    source: '/etc/debian_version',
+    own: [
+      {
+        key: DEBIAN_VERSION,
+        name: 'Debian: /etc/debian_version',
+        description:
+          'The point release of the installed Debian ("13.2"); testing and unstable name no number ("trixie/sid") and get no verdict.',
+      },
+    ],
+    regex: String.raw`^(\d+\.\d+)$`,
+    note: 'Needs a Zabbix agent on the host, checked passively.',
+  },
+  {
+    product: 'zabbix',
+    label: 'Zabbix agent',
+    formula: 'last(//agent.version)',
+    source: 'agent.version',
+    stock: 'Linux by Zabbix agent" or "Windows by Zabbix agent',
+    regex: String.raw`^(\d+\.\d+\.\d+)\b`,
+    note: 'The verdict is the one on that Zabbix version: its advisories are those of the whole product, most of them in the server and the frontend, not in the agent.',
+  },
 ];
 
 export const hostTemplateName = (h: HostProduct) => `${T} ${h.label}`;
-export const hostTemplateFile = (h: HostProduct) => `template_versiondrift_${h.product}.yaml`;
+export const hostTemplateFile = (h: HostProduct) =>
+  `template_versiondrift_${h.label.toLowerCase().replace(/[^a-z0-9]+/g, '_')}.yaml`;
 
 /** The source item's value → {product, version, source}; no version when it does not read as one. */
 export const HOST_VERSION_SCRIPT = String.raw`var raw = String(value).replace(/^\s+|\s+$/g, '');
@@ -844,6 +912,18 @@ var out = { product: __PRODUCT__, version: '', source: __SOURCE__ };
 if (m && /^[0-9A-Za-z][0-9A-Za-z.+~:_-]*$/.test(m[1])) out.version = m[1];
 else out.source = 'version unknown';
 return JSON.stringify(out);`;
+
+/** The mapping → one row for the verdict when the version is known, else none. */
+export const HOST_DISCOVERY_SCRIPT = String.raw`var d = JSON.parse(value);
+var rows = [];
+if (d.product && d.version) {
+  var row = {};
+  row['{' + '#VD.PRODUCT}'] = d.product;
+  row['{' + '#VD.VERSION}'] = d.version;
+  row['{' + '#VD.TARGET}'] = 'host';
+  rows.push(row);
+}
+return JSON.stringify(rows);`;
 
 /**
  * Template "VersionDrift <product>" for software that runs on the host itself. The version is read from an item
@@ -855,7 +935,9 @@ export function hostTemplate(h: HostProduct): string {
   const NAME = hostTemplateName(h);
   const uuid = (name: string) => zabbixUuid(`host:${h.product}:${name}`);
   const INFO = `vd.info[${h.product}]`;
-  const key = (base: string) => `${base}[host,{#VD.PRODUCT}]`;
+  // The product is spelled out: two host templates on one host must not have the same prototype keys. Zabbix
+  // wants an LLD macro in a prototype key all the same, so "host" comes from the discovery row.
+  const key = (base: string) => `${base}[{#VD.TARGET},${h.product}]`;
   const TAGS = tags(['component', 'versiondrift'], ['product', h.product]);
   const script = HOST_VERSION_SCRIPT.replace('__REGEX__', () => JSON.stringify(h.regex))
     .replace('__PRODUCT__', () => JSON.stringify(h.product))
@@ -893,7 +975,8 @@ export function hostTemplate(h: HostProduct): string {
         expression: `fuzzytime(/${NAME}/${GENERATED},{$VD.FEED.STALE})=0 or nodata(/${NAME}/${GENERATED},{$VD.FEED.STALE})=1`,
         name: `${h.label}: the VersionDrift feed is not updated for more than {$VD.FEED.STALE} or is unavailable`,
         opdata: 'Generated: {ITEM.LASTVALUE1}',
-        priority: 'WARNING',
+        // Info: with the template on many hosts a feed outage would open one problem per host.
+        priority: 'INFO',
         description:
           'Verdicts are only as fresh as the feed. Check that the server reaches {$VD.FEED.URL}, and https://versiondrift.dev/status.',
         tags: tags(['scope', 'availability']),
@@ -908,7 +991,12 @@ export function hostTemplate(h: HostProduct): string {
     description: [
       `How far ${h.label} on this host has drifted from upstream: the installed version, the latest release, the advisories that affect it (CVSS, CISA KEV) and the end of life of its branch — from the VersionDrift feed (https://versiondrift.dev).`,
       '',
-      `Link it next to "${h.stock}": the version is read from its item ${h.source}. Needs a Zabbix server or proxy that reaches the feed (the VD.FEED.URL macro). Setup and macros: https://github.com/DamirManyapov/versiondrift/tree/main/integrations/zabbix`,
+      `${
+        h.stock
+          ? `Link it next to "${h.stock}": the version is read from its item ${h.source}.`
+          : `The version is read by the template's own items (${h.source}).`
+      } Needs a Zabbix server or proxy that reaches the feed (the VD.FEED.URL macro). Setup and macros: https://github.com/DamirManyapov/versiondrift/tree/main/integrations/zabbix`,
+      ...(h.note ? ['', h.note] : []),
     ].join('\n'),
     vendor: { name: 'VersionDrift', version: '8.0-1' },
     groups: [{ name: 'Templates/Applications' }],
@@ -921,11 +1009,22 @@ export function hostTemplate(h: HostProduct): string {
         delay: '{$VD.VERSION.INTERVAL}',
         history: '0',
         value_type: 'TEXT',
-        params: `last(//${h.source})`,
-        description: `The value of ${h.source} ("${h.stock}"), reduced to product and version. Not supported while the host has no such item or it has no value.`,
+        params: h.formula,
+        description: `${h.source}${h.stock ? ` ("${h.stock}")` : ''}, reduced to product and version. Not supported while the host has no such item or it has no value.`,
         preprocessing: [js(script)],
         tags: tags(['component', 'raw'], ['product', h.product]),
       },
+      ...(h.own ?? []).map((item) => ({
+        uuid: uuid(`item:${item.key}`),
+        name: item.name,
+        key: item.key,
+        delay: '{$VD.VERSION.INTERVAL}',
+        history: '30d',
+        value_type: 'CHAR',
+        description: item.description,
+        preprocessing: [heartbeat('1d')],
+        tags: TAGS,
+      })),
       dependent(
         INFO,
         `vd.version[${h.product}]`,
@@ -957,7 +1056,7 @@ export function hostTemplate(h: HostProduct): string {
         item_prototypes: [...items, generated],
         trigger_prototypes: triggers,
         master_item: { key: INFO },
-        preprocessing: [js(DISCOVERY_SCRIPT), heartbeat('1h')],
+        preprocessing: [js(HOST_DISCOVERY_SCRIPT), heartbeat('1h')],
       },
     ],
     tags: tags(['class', 'software'], ['target', 'versiondrift']),

@@ -2,7 +2,13 @@ import { parse as parseJs } from 'acorn';
 import type { Images, StatusTable } from '@versiondrift/schema';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
-import { HOST_PRODUCTS, hostTemplate, ZABBIX_PARAMS_LIMIT, zabbixTemplate } from '../src/zabbix.ts';
+import {
+  HOST_PRODUCTS,
+  hostTemplate,
+  hostTemplateFile,
+  ZABBIX_PARAMS_LIMIT,
+  zabbixTemplate,
+} from '../src/zabbix.ts';
 
 const images: Images = {
   formatVersion: '1.5',
@@ -223,7 +229,7 @@ describe('host templates (software on the host itself)', () => {
   it("gives the verdict the container template's items under keys that cannot clash with a container's", () => {
     const base = (key: string) => key.replace(/\[.*$/, '');
     const hostKeys = rule.item_prototypes.map((i) => i.key as string);
-    for (const key of hostKeys) expect(key).toMatch(/\[host,\{#VD\.PRODUCT\}\]$/);
+    for (const key of hostKeys) expect(key).toMatch(/\[\{#VD\.TARGET\},routeros\]$/);
     const containerKeys = rules[1]!.item_prototypes.map((i) => base(i.key as string));
     expect(hostKeys.map(base)).toEqual([...containerKeys, 'vd.generated']);
     // Every key of the template is its own: none of the container template's, so both link to one host.
@@ -250,9 +256,53 @@ describe('host templates (software on the host itself)', () => {
     expect(unknown).toEqual({ product: 'routeros', version: '', source: 'version unknown' });
     const discovery = scriptOf(rule);
     expect(run(discovery, JSON.stringify(run(script, '7.24.8')))).toEqual([
-      { '{#VD.PRODUCT}': 'routeros', '{#VD.VERSION}': '7.24.8' },
+      { '{#VD.PRODUCT}': 'routeros', '{#VD.VERSION}': '7.24.8', '{#VD.TARGET}': 'host' },
     ]);
     expect(run(discovery, JSON.stringify(unknown))).toEqual([]);
+  });
+
+  it('gives every host template keys, ids and a file of its own, so several link to one host', () => {
+    const seen = new Set<string>([...allItems, ...rules].map((i) => i.key as string));
+    const ids = new Set(uuidsOf(template));
+    const files = new Set<string>();
+    for (const h of HOST_PRODUCTS) {
+      const t = (parse(hostTemplate(h)) as { zabbix_export: { templates: (typeof host)[] } }).zabbix_export
+        .templates[0]!;
+      const keys = [...t.items, ...t.discovery_rules, ...t.discovery_rules[0]!.item_prototypes].map(
+        (i) => i.key as string,
+      );
+      for (const key of keys) {
+        expect(seen.has(key), key).toBe(false);
+        seen.add(key);
+      }
+      for (const id of uuidsOf(t)) {
+        expect(ids.has(id), `${h.product} ${id}`).toBe(false);
+        ids.add(id);
+      }
+      for (const item of [...t.items, ...t.discovery_rules[0]!.item_prototypes])
+        for (const step of (item.preprocessing ?? []) as { type: string; parameters: string[] }[])
+          if (step.type === 'JAVASCRIPT')
+            expect(() =>
+              parseJs(step.parameters[0]!, { ecmaVersion: 5, allowReturnOutsideFunction: true }),
+            ).not.toThrow();
+      files.add(hostTemplateFile(h));
+    }
+    expect(files.size).toBe(HOST_PRODUCTS.length);
+  });
+
+  it('reads Windows Server, Debian and the Zabbix agent as the feed writes their versions', () => {
+    const versionOf = (product: string, value: string) => {
+      const h = HOST_PRODUCTS.find((p) => p.product === product)!;
+      const t = (parse(hostTemplate(h)) as { zabbix_export: { templates: (typeof host)[] } }).zabbix_export
+        .templates[0]!;
+      const out = run(scriptOf(t.items.find((i) => i.key === `vd.info[${product}]`)), value);
+      return (out as { version: string }).version;
+    };
+    expect(versionOf('windows-server', '14393.9611')).toBe('14393.9611');
+    expect(versionOf('windows-server', '17763.')).toBe('');
+    expect(versionOf('debian', '13.2\n')).toBe('13.2');
+    expect(versionOf('debian', 'trixie/sid')).toBe('');
+    expect(versionOf('zabbix', '7.2.2')).toBe('7.2.2');
   });
 
   it('keeps "new major" quiet by default where tracks are channels', () => {
