@@ -55,6 +55,22 @@ export function mergeAdvisories(lists: RawAdvisory[][], kev: ReadonlySet<string>
 }
 
 /**
+ * advisoryOverrides: a database's ranges replaced by the vendor's (NVD now and then counts the fixed release as
+ * affected). The advisory becomes the vendor's: `source: vendor`, linked to the statement the module names.
+ */
+export function overrideRanges(advisories: Advisory[], overrides: Module['advisoryOverrides']): Advisory[] {
+  if (!overrides?.length) return advisories;
+  const byId = new Map(overrides.map((o) => [o.id.toUpperCase(), o]));
+  return advisories.map((a) => {
+    const override = keysOf(a)
+      .map((k) => byId.get(k))
+      .find((o) => o !== undefined);
+    if (!override) return a;
+    return { ...a, affected: override.affected.map((r) => ({ ...r })), source: 'vendor', url: override.url };
+  });
+}
+
+/**
  * An advisory without a date (PostgreSQL's security page gives none) dates from the earliest release that fixes it:
  * such vendors publish the advisory with the fix. A source with a date (NVD, merged in) takes precedence.
  */

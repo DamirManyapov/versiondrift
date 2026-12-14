@@ -128,6 +128,10 @@ Security sources as implemented (S3-T1, verified 2026-09):
 - Merge: one advisory per vulnerability, keyed by CVE id and aliases; ranges from the most precise source (GHSA, OSV,
   the vendor's own data, then NVD) that has any; CVSS from the first source with a score; `kev` from the catalog; newest first. If every
   security source of a module fails, its previous advisories stay.
+- Corrections: after the merge, a module's `advisoryOverrides` replace the ranges of the advisories they name (by id
+  or alias) with the vendor's, and the advisory becomes `source: vendor` with the vendor's statement as its link.
+  For the rare entry a database gets wrong and no vendor source corrects (Elasticsearch CVE-2026-133981: NVD ends the
+  range at 8.19.26 inclusive, Elastic's announcement says 8.19.26 resolves it).
 - Linking: a release that is some advisory's `fixed` version gets a synthetic item "Fixes CVE-…: title"
   (`classifiedBy: advisory`) unless its own items already reference the CVE/GHSA; exploited (KEV) ones first, then by
   CVSS; recomputed every run.

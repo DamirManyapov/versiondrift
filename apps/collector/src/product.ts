@@ -31,6 +31,7 @@ import {
   linkAdvisories,
   mergeAdvisories,
   noteAdvisories,
+  overrideRanges,
   perBranchRanges,
 } from './advisories.ts';
 import { sourceLinks } from './links.ts';
@@ -321,7 +322,7 @@ export async function collectProduct(
       : mergeAdvisories(advisoryLists, ctx.kev ?? new Set());
   const ranged = (list: Advisory[]) =>
     module.advisoryRanges === 'per-branch' ? perBranchRanges(list) : list;
-  const sourceAdvisories = ranged(mergedAdvisories);
+  const sourceAdvisories = overrideRanges(ranged(mergedAdvisories), module.advisoryOverrides);
 
   const moduleHash = createHash('sha256')
     .update(JSON.stringify(module))

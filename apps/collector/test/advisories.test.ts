@@ -7,6 +7,7 @@ import {
   linkAdvisories,
   mergeAdvisories,
   noteAdvisories,
+  overrideRanges,
   perBranchRanges,
   ratingIn,
   severityFixedIn,
@@ -134,6 +135,45 @@ describe('perBranchRanges (advisoryRanges: per-branch)', () => {
     expect(isAffected('semver', '8.2.35', a!.affected.slice(0, 3))).toBe(false);
     expect(isAffected('semver', '8.3.31', a!.affected)).toBe(true);
     expect(isAffected('semver', '8.3.32', a!.affected.slice(0, 3))).toBe(false);
+  });
+});
+
+describe('overrideRanges (advisoryOverrides)', () => {
+  const nvd = mergeAdvisories(
+    [
+      [
+        adv({ affected: [{ introduced: '8.0.0', last_affected: '8.19.26' }] }),
+        adv({ id: 'CVE-2026-0002', affected: [{ fixed: '8.19.20' }] }),
+      ],
+    ],
+    new Set(),
+  );
+  const overrides = [
+    {
+      id: 'cve-2026-0001',
+      url: 'https://vendor.test/esa-1',
+      affected: [{ introduced: '8.0.0', fixed: '8.19.26' }],
+    },
+  ];
+
+  it("replaces the ranges of the named advisory with the vendor's and links the vendor's statement", () => {
+    const out = overrideRanges(nvd, overrides);
+    expect(out.find((a) => a.id === 'CVE-2026-0001')).toMatchObject({
+      affected: [{ introduced: '8.0.0', fixed: '8.19.26' }],
+      source: 'vendor',
+      url: 'https://vendor.test/esa-1',
+      title: 'XSS',
+    });
+    expect(out.find((a) => a.id === 'CVE-2026-0002')).toEqual(nvd.find((a) => a.id === 'CVE-2026-0002'));
+  });
+
+  it('finds the advisory by an alias; without overrides nothing changes', () => {
+    const ghsa = mergeAdvisories(
+      [[adv({ id: 'GHSA-aaaa-bbbb-cccc', aliases: ['CVE-2026-0001'], source: 'ghsa' })]],
+      new Set(),
+    );
+    expect(overrideRanges(ghsa, overrides)[0]).toMatchObject({ source: 'vendor' });
+    expect(overrideRanges(nvd, undefined)).toBe(nvd);
   });
 });
 

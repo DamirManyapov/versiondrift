@@ -549,6 +549,35 @@ export const Module = z
         'How advisory ranges without a lower bound read: osv (a union, "< 8.3.32" covers everything below), or per-branch (it covers its own line only, 8.3.x: the vendor lists every affected supported line, like PHP).',
     }),
 
+    advisoryOverrides: z
+      .array(
+        z.strictObject({
+          id: z
+            .string()
+            .regex(/^(CVE-\d{4}-\d{4,}|GHSA(-[0-9a-z]{4}){3})$/, { error: 'a CVE or GHSA id' })
+            .meta({ description: 'The advisory to correct, by its id or an alias.' }),
+          affected: z
+            .array(
+              z.strictObject({
+                introduced: nonEmpty.optional(),
+                fixed: nonEmpty.optional(),
+                last_affected: nonEmpty.optional(),
+              }),
+            )
+            .min(1)
+            .meta({ description: "The ranges as the vendor states them; they replace the source's ranges." }),
+          url: z
+            .string()
+            .regex(/^https?:\/\/\S+$/, { error: 'an http(s) URL' })
+            .meta({ description: "The vendor's own statement of the ranges; becomes the advisory's link." }),
+        }),
+      )
+      .optional()
+      .meta({
+        description:
+          "Corrections for advisories whose ranges a database gets wrong (an NVD entry that includes the fixed release): the vendor's ranges, with the vendor's statement as evidence.",
+      }),
+
     releaseNotesUrl: z
       .string()
       .regex(/^https?:\/\/\S*\{version\}/, { error: 'an http(s) URL containing {version}' })

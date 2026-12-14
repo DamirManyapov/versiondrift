@@ -122,6 +122,54 @@
         "per-branch"
       ]
     },
+    "advisoryOverrides": {
+      "description": "Corrections for advisories whose ranges a database gets wrong (an NVD entry that includes the fixed release): the vendor's ranges, with the vendor's statement as evidence.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^(CVE-\\d{4}-\\d{4,}|GHSA(-[0-9a-z]{4}){3})$",
+            "description": "The advisory to correct, by its id or an alias."
+          },
+          "affected": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "introduced": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "fixed": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "last_affected": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "additionalProperties": false
+            },
+            "description": "The ranges as the vendor states them; they replace the source's ranges."
+          },
+          "url": {
+            "type": "string",
+            "pattern": "^https?:\\/\\/\\S+$",
+            "description": "The vendor's own statement of the ranges; becomes the advisory's link."
+          }
+        },
+        "required": [
+          "id",
+          "affected",
+          "url"
+        ],
+        "additionalProperties": false
+      }
+    },
     "releaseNotesUrl": {
       "description": "Per-release notes page, e.g. https://www.zabbix.com/rn/rn{version}; used as the release link.",
       "type": "string",
