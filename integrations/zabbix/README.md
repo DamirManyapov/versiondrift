@@ -182,3 +182,5 @@ SQL Server: the instances come from the registry (`…\Microsoft SQL Server\Inst
 triggers, `vd.<name>[<instance>,microsoft-sql-server]` (`MSSQLSERVER` is the default instance), named "SQL Server
 <instance>: …"; macro contexts are the instance name (`{$VD.UPDATE.ALERT:"REPORTS"}=0`). The build is the
 instance's `Setup\PatchLevel`; the feed decides by the build which servicing line it is on (`2022-cu`, `2022-gdr`).
+The feed has no security source for SQL Server yet (see `products/microsoft-sql-server.yaml`): its vulnerability
+counts are always zero and mean "not known", not "none" — judge a build by how far it is behind its line.
