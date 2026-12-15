@@ -180,7 +180,7 @@ zabbix_export:
                     - $.image
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: docker.container_info[{#NAME},full]
             - uuid: ddefd12e658e4245be2a4f727353a0fe
@@ -197,7 +197,7 @@ zabbix_export:
                     - $.product
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: docker.container_info[{#NAME},full]
             - uuid: 364bbee6b9194ee7a1adac4e2e05d255
@@ -214,7 +214,7 @@ zabbix_export:
                     - $.version
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: docker.container_info[{#NAME},full]
             - uuid: 5e89604975a0491db258e5d827fe5412
@@ -231,7 +231,7 @@ zabbix_export:
                     - $.source
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: docker.container_info[{#NAME},full]
           preprocessing:
@@ -322,7 +322,7 @@ zabbix_export:
                     - $.version
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#NAME},{#VD.PRODUCT}]
             - uuid: ca6d2302bd8b467d869a15ef23a386ef
@@ -339,7 +339,7 @@ zabbix_export:
                     - $.status
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#NAME},{#VD.PRODUCT}]
             - uuid: 800a5a01e58a47aaa25fb93ed8820650
@@ -356,7 +356,7 @@ zabbix_export:
                     - $.track
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#NAME},{#VD.PRODUCT}]
             - uuid: c3bfc4d8509945dc8093ad43f6c70f9b
@@ -373,7 +373,7 @@ zabbix_export:
                     - $.latestInTrack
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#NAME},{#VD.PRODUCT}]
             - uuid: f100f58ce6ca42a9975c516765be1c5c
@@ -390,7 +390,7 @@ zabbix_export:
                     - $.latest
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#NAME},{#VD.PRODUCT}]
             - uuid: 5a959ca7581e4ac0993ffc479d3faea7
@@ -408,7 +408,7 @@ zabbix_export:
                     - $.newerInTrack
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#NAME},{#VD.PRODUCT}]
             - uuid: d1353e28d7d845ee848f03545fa0bab6
@@ -428,7 +428,7 @@ zabbix_export:
                     - $.newMajor
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#NAME},{#VD.PRODUCT}]
             - uuid: 334eadda6c674e9caee9c4fd308f91ca
@@ -448,7 +448,7 @@ zabbix_export:
                     - $.eol
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#NAME},{#VD.PRODUCT}]
             - uuid: aa6c4a2c83404af9843078886bebe18d
@@ -465,7 +465,7 @@ zabbix_export:
                     - $.eolDate
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#NAME},{#VD.PRODUCT}]
             - uuid: ad84df6a38854ef686661b79bc901b83
@@ -484,7 +484,7 @@ zabbix_export:
                   error_handler: DISCARD_VALUE
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#NAME},{#VD.PRODUCT}]
             - uuid: a768ac1f321440aab9720f7fddd9d533
@@ -502,7 +502,7 @@ zabbix_export:
                     - $.maxCvss
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#NAME},{#VD.PRODUCT}]
             - uuid: 4b9d82c8db9b4bcab924976ce48d9b81
@@ -520,7 +520,7 @@ zabbix_export:
                     - $.kev
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#NAME},{#VD.PRODUCT}]
             - uuid: e13dfbd3e1084e78a2d1fd2863ebac7c
@@ -538,7 +538,7 @@ zabbix_export:
                     - $.vulns.total
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#NAME},{#VD.PRODUCT}]
             - uuid: cb52d2a1a78b4e909d6ef33aa7a65ebe
@@ -556,7 +556,7 @@ zabbix_export:
                     - $.vulns.critical
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#NAME},{#VD.PRODUCT}]
             - uuid: 6a7f99e25bd941dd9d9b3627b8ec9586
@@ -574,7 +574,7 @@ zabbix_export:
                     - $.vulns.high
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#NAME},{#VD.PRODUCT}]
             - uuid: 00abe1cdc2a34282a15eda930b3af404
@@ -592,7 +592,7 @@ zabbix_export:
                     - $.vulns.medium
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#NAME},{#VD.PRODUCT}]
             - uuid: d4cc28e32dec44848fa07b36b3912f84
@@ -610,7 +610,7 @@ zabbix_export:
                     - $.vulns.low
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#NAME},{#VD.PRODUCT}]
             - uuid: 174d8c5d1ac64548a76955f4a4bb76eb
@@ -627,7 +627,7 @@ zabbix_export:
                     - $.worst
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#NAME},{#VD.PRODUCT}]
             - uuid: d64d85e45d3a492ba8ab95c167775c9d
@@ -644,7 +644,7 @@ zabbix_export:
                     - $.others
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#NAME},{#VD.PRODUCT}]
             - uuid: 5968cc7666564bff809a2d5131ed72ae
@@ -673,7 +673,7 @@ zabbix_export:
                     - $.stale
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#NAME},{#VD.PRODUCT}]
           trigger_prototypes:

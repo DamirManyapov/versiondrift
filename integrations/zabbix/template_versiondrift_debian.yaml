@@ -53,7 +53,7 @@ zabbix_export:
           preprocessing:
             - type: DISCARD_UNCHANGED_HEARTBEAT
               parameters:
-                - 1d
+                - 6h
           tags: &a1
             - tag: component
               value: versiondrift
@@ -73,7 +73,7 @@ zabbix_export:
                 - $.version
             - type: DISCARD_UNCHANGED_HEARTBEAT
               parameters:
-                - 1d
+                - 6h
           master_item:
             key: vd.info[debian]
         - uuid: 2dff8312e1194134b0da7a8107d07070
@@ -90,7 +90,7 @@ zabbix_export:
                 - $.source
             - type: DISCARD_UNCHANGED_HEARTBEAT
               parameters:
-                - 1d
+                - 6h
           master_item:
             key: vd.info[debian]
       discovery_rules:
@@ -169,7 +169,7 @@ zabbix_export:
                     - $.version
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},debian]
             - uuid: a8661648fff149da8baadf8b97caf8e0
@@ -186,7 +186,7 @@ zabbix_export:
                     - $.status
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},debian]
             - uuid: 2ab7ceb2f8504b8194481e0a5d71eb88
@@ -203,7 +203,7 @@ zabbix_export:
                     - $.track
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},debian]
             - uuid: da406938e1b947c4a4557b0732c7562d
@@ -220,7 +220,7 @@ zabbix_export:
                     - $.latestInTrack
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},debian]
             - uuid: 3bc88226dfef4126960908dace910b51
@@ -237,7 +237,7 @@ zabbix_export:
                     - $.latest
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},debian]
             - uuid: 85a50bd108394af88abf7be61ff53019
@@ -255,7 +255,7 @@ zabbix_export:
                     - $.newerInTrack
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},debian]
             - uuid: 3fe3ea757c0a47298e88e3b9b0842e16
@@ -275,7 +275,7 @@ zabbix_export:
                     - $.newMajor
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},debian]
             - uuid: 0d1c017fd864418290355bffe71d0255
@@ -295,7 +295,7 @@ zabbix_export:
                     - $.eol
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},debian]
             - uuid: 19d6cea07b1a4de0b33ec38a42166a7f
@@ -312,7 +312,7 @@ zabbix_export:
                     - $.eolDate
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},debian]
             - uuid: 24d24f98393b4c8ba8bba3126f29a578
@@ -331,7 +331,7 @@ zabbix_export:
                   error_handler: DISCARD_VALUE
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},debian]
             - uuid: b0dfc9b064e34a9f94499df3fb7903c1
@@ -349,7 +349,7 @@ zabbix_export:
                     - $.maxCvss
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},debian]
             - uuid: 9e0900ce994340a684dad1f4c4bf48f4
@@ -367,7 +367,7 @@ zabbix_export:
                     - $.kev
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},debian]
             - uuid: 3d184074190b418884f0699e10dc94f7
@@ -385,7 +385,7 @@ zabbix_export:
                     - $.vulns.total
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},debian]
             - uuid: c23d9d49e1a649b0a73ba249f2fba727
@@ -403,7 +403,7 @@ zabbix_export:
                     - $.vulns.critical
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},debian]
             - uuid: bd7d11cc3fc94aca892b89b06efdecc5
@@ -421,7 +421,7 @@ zabbix_export:
                     - $.vulns.high
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},debian]
             - uuid: 5aa0f5912f9d4e87893e67594b67b60e
@@ -439,7 +439,7 @@ zabbix_export:
                     - $.vulns.medium
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},debian]
             - uuid: 3e8f33c3864a4d148976a2113cfb1f19
@@ -457,7 +457,7 @@ zabbix_export:
                     - $.vulns.low
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},debian]
             - uuid: 563bc0ecf9724306a22cc87375fe777a
@@ -474,7 +474,7 @@ zabbix_export:
                     - $.worst
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},debian]
             - uuid: a62b6cd2c99b4a2285ed3980798a63c4
@@ -491,7 +491,7 @@ zabbix_export:
                     - $.others
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},debian]
             - uuid: 947f9205609a4717928cc98ee65ed970
@@ -520,7 +520,7 @@ zabbix_export:
                     - $.stale
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},debian]
             - uuid: 5e85da3380bd49778fb3757098f4d333

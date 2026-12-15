@@ -53,7 +53,7 @@ zabbix_export:
           preprocessing:
             - type: DISCARD_UNCHANGED_HEARTBEAT
               parameters:
-                - 1d
+                - 6h
           tags: &a1
             - tag: component
               value: versiondrift
@@ -73,7 +73,7 @@ zabbix_export:
                 - $.version
             - type: DISCARD_UNCHANGED_HEARTBEAT
               parameters:
-                - 1d
+                - 6h
           master_item:
             key: vd.info[proxmox-ve]
         - uuid: 2a3764eb3c0f4b6b8b48a89cda11a64a
@@ -90,7 +90,7 @@ zabbix_export:
                 - $.source
             - type: DISCARD_UNCHANGED_HEARTBEAT
               parameters:
-                - 1d
+                - 6h
           master_item:
             key: vd.info[proxmox-ve]
       discovery_rules:
@@ -169,7 +169,7 @@ zabbix_export:
                     - $.version
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},proxmox-ve]
             - uuid: 758720d6c4c747a2a7fe24d8a3014807
@@ -186,7 +186,7 @@ zabbix_export:
                     - $.status
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},proxmox-ve]
             - uuid: 20629d4df0c14a54937ca8bb2b9767d9
@@ -203,7 +203,7 @@ zabbix_export:
                     - $.track
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},proxmox-ve]
             - uuid: 19629dd6559f4312a7e7cc2958c9c60b
@@ -220,7 +220,7 @@ zabbix_export:
                     - $.latestInTrack
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},proxmox-ve]
             - uuid: d1be94413b8e4ccb935ab5923c109967
@@ -237,7 +237,7 @@ zabbix_export:
                     - $.latest
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},proxmox-ve]
             - uuid: cbc25ba37076480e9bf3d37c421dfb5a
@@ -255,7 +255,7 @@ zabbix_export:
                     - $.newerInTrack
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},proxmox-ve]
             - uuid: ea5b1311c9a24784a721b986a0906245
@@ -275,7 +275,7 @@ zabbix_export:
                     - $.newMajor
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},proxmox-ve]
             - uuid: 4c300a4adf584dc18b400ca4ee7e4e63
@@ -295,7 +295,7 @@ zabbix_export:
                     - $.eol
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},proxmox-ve]
             - uuid: b12f574155a0410b834f241a4835057e
@@ -312,7 +312,7 @@ zabbix_export:
                     - $.eolDate
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},proxmox-ve]
             - uuid: 5a8c973125cc43cf8fa100b20df89340
@@ -331,7 +331,7 @@ zabbix_export:
                   error_handler: DISCARD_VALUE
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},proxmox-ve]
             - uuid: 3965e3be11174fadadcb1835f5ce5179
@@ -349,7 +349,7 @@ zabbix_export:
                     - $.maxCvss
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},proxmox-ve]
             - uuid: f8d4329c45ce4206a79185bafb6a22d7
@@ -367,7 +367,7 @@ zabbix_export:
                     - $.kev
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},proxmox-ve]
             - uuid: 2686d865ba2d48378695889f304bef5e
@@ -385,7 +385,7 @@ zabbix_export:
                     - $.vulns.total
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},proxmox-ve]
             - uuid: f1e872582aa6466eb03d7c2f46370301
@@ -403,7 +403,7 @@ zabbix_export:
                     - $.vulns.critical
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},proxmox-ve]
             - uuid: 1ae6cf76669046b2b55929a5c7b5ec70
@@ -421,7 +421,7 @@ zabbix_export:
                     - $.vulns.high
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},proxmox-ve]
             - uuid: 40983c7f4abf460cbae595336fcf9926
@@ -439,7 +439,7 @@ zabbix_export:
                     - $.vulns.medium
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},proxmox-ve]
             - uuid: 2f76362bc09d4021878e73247d5b1f89
@@ -457,7 +457,7 @@ zabbix_export:
                     - $.vulns.low
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},proxmox-ve]
             - uuid: 7a8fcde1d2ae48f196d078b0aee79b27
@@ -474,7 +474,7 @@ zabbix_export:
                     - $.worst
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},proxmox-ve]
             - uuid: c00b14aaa47f435a9986505d3b153022
@@ -491,7 +491,7 @@ zabbix_export:
                     - $.others
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},proxmox-ve]
             - uuid: 1f04c74596664a8b986ed13630d49da0
@@ -520,7 +520,7 @@ zabbix_export:
                     - $.stale
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},proxmox-ve]
             - uuid: d22c0de90aea4480ab5baedd20a7dad6

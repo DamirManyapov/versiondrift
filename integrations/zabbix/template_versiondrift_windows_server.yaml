@@ -53,7 +53,7 @@ zabbix_export:
           preprocessing:
             - type: DISCARD_UNCHANGED_HEARTBEAT
               parameters:
-                - 1d
+                - 6h
           tags: &a1
             - tag: component
               value: versiondrift
@@ -69,7 +69,7 @@ zabbix_export:
           preprocessing:
             - type: DISCARD_UNCHANGED_HEARTBEAT
               parameters:
-                - 1d
+                - 6h
           tags: *a1
         - uuid: d63daf55ff054e5da1fc0726abd9af8a
           name: "Windows Server: Installed version"
@@ -85,7 +85,7 @@ zabbix_export:
                 - $.version
             - type: DISCARD_UNCHANGED_HEARTBEAT
               parameters:
-                - 1d
+                - 6h
           master_item:
             key: vd.info[windows-server]
         - uuid: b1a075c6a2f94abdb2221186de6a9d54
@@ -102,7 +102,7 @@ zabbix_export:
                 - $.source
             - type: DISCARD_UNCHANGED_HEARTBEAT
               parameters:
-                - 1d
+                - 6h
           master_item:
             key: vd.info[windows-server]
       discovery_rules:
@@ -181,7 +181,7 @@ zabbix_export:
                     - $.version
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},windows-server]
             - uuid: 660112f5dea24333b07386ed95542131
@@ -198,7 +198,7 @@ zabbix_export:
                     - $.status
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},windows-server]
             - uuid: 60a462a055c3414dac23c8f0eae330f7
@@ -215,7 +215,7 @@ zabbix_export:
                     - $.track
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},windows-server]
             - uuid: 50852e02e4344101a190c5381b64d66f
@@ -232,7 +232,7 @@ zabbix_export:
                     - $.latestInTrack
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},windows-server]
             - uuid: 2470cd0c44d14a8ca3f4022ee967b0b8
@@ -249,7 +249,7 @@ zabbix_export:
                     - $.latest
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},windows-server]
             - uuid: 93b76d43128c4a5db8adb7c2bbf2a4fd
@@ -267,7 +267,7 @@ zabbix_export:
                     - $.newerInTrack
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},windows-server]
             - uuid: a47efa09989148669ffdfeceb577a3ca
@@ -287,7 +287,7 @@ zabbix_export:
                     - $.newMajor
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},windows-server]
             - uuid: 5f521f03b3a64bd9b3e51d9e2051eaf3
@@ -307,7 +307,7 @@ zabbix_export:
                     - $.eol
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},windows-server]
             - uuid: babd2f7c547345b0a3587553b4cb3be7
@@ -324,7 +324,7 @@ zabbix_export:
                     - $.eolDate
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},windows-server]
             - uuid: fe76ced767a649deb6943a198bcd5a89
@@ -343,7 +343,7 @@ zabbix_export:
                   error_handler: DISCARD_VALUE
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},windows-server]
             - uuid: 6aad81fade084993916c64d3f10f7c04
@@ -361,7 +361,7 @@ zabbix_export:
                     - $.maxCvss
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},windows-server]
             - uuid: 22e2edb8a1984fd2a6752864335a327a
@@ -379,7 +379,7 @@ zabbix_export:
                     - $.kev
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},windows-server]
             - uuid: 57abcfc8b91b49289d25670a87698ffe
@@ -397,7 +397,7 @@ zabbix_export:
                     - $.vulns.total
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},windows-server]
             - uuid: 469c750341664c15b03cb08b9caa9f71
@@ -415,7 +415,7 @@ zabbix_export:
                     - $.vulns.critical
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},windows-server]
             - uuid: 9f79779f41484d538cf565001a7bda12
@@ -433,7 +433,7 @@ zabbix_export:
                     - $.vulns.high
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},windows-server]
             - uuid: cbc59e17ecb240229686e54d82aba07e
@@ -451,7 +451,7 @@ zabbix_export:
                     - $.vulns.medium
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},windows-server]
             - uuid: 425b1138fbf74b799292fdcc6ca90c01
@@ -469,7 +469,7 @@ zabbix_export:
                     - $.vulns.low
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},windows-server]
             - uuid: 0d1360083b06477e8cac43da90088295
@@ -486,7 +486,7 @@ zabbix_export:
                     - $.worst
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},windows-server]
             - uuid: 6f70c8d0692d4ce285aeb5a5d7a62bc2
@@ -503,7 +503,7 @@ zabbix_export:
                     - $.others
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},windows-server]
             - uuid: e36755c529944a19901ac3a20227a63f
@@ -532,7 +532,7 @@ zabbix_export:
                     - $.stale
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},windows-server]
             - uuid: 83fc7395725a41acb8c27c4378192a14

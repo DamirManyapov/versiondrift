@@ -59,7 +59,7 @@ zabbix_export:
                 - $.version
             - type: DISCARD_UNCHANGED_HEARTBEAT
               parameters:
-                - 1d
+                - 6h
           master_item:
             key: vd.info[routeros]
         - uuid: 7a42561ed6a244518b543daa1ef8bd60
@@ -76,7 +76,7 @@ zabbix_export:
                 - $.source
             - type: DISCARD_UNCHANGED_HEARTBEAT
               parameters:
-                - 1d
+                - 6h
           master_item:
             key: vd.info[routeros]
       discovery_rules:
@@ -155,7 +155,7 @@ zabbix_export:
                     - $.version
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},routeros]
             - uuid: 5cb99e9ef74c41bf958cd18c35ce6139
@@ -172,7 +172,7 @@ zabbix_export:
                     - $.status
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},routeros]
             - uuid: 8cd5a450583c4b57acd8856bfdce9997
@@ -189,7 +189,7 @@ zabbix_export:
                     - $.track
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},routeros]
             - uuid: e51edfbb3e1a4917bd4404f0e2fcbfe0
@@ -206,7 +206,7 @@ zabbix_export:
                     - $.latestInTrack
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},routeros]
             - uuid: 19639cb95154490c9a01607b7f54a8a4
@@ -223,7 +223,7 @@ zabbix_export:
                     - $.latest
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},routeros]
             - uuid: 018994484a6e4432baa088b8b15d1e74
@@ -241,7 +241,7 @@ zabbix_export:
                     - $.newerInTrack
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},routeros]
             - uuid: 84d15cea76614bfdaa0127c44d8ebb82
@@ -261,7 +261,7 @@ zabbix_export:
                     - $.newMajor
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},routeros]
             - uuid: 03a0557a31b04b6ebece70122b1bdc81
@@ -281,7 +281,7 @@ zabbix_export:
                     - $.eol
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},routeros]
             - uuid: ecacc1694ab0483598f9c32b47cf03a0
@@ -298,7 +298,7 @@ zabbix_export:
                     - $.eolDate
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},routeros]
             - uuid: f1dde77ec3754170a1c2aee4033fa34c
@@ -317,7 +317,7 @@ zabbix_export:
                   error_handler: DISCARD_VALUE
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},routeros]
             - uuid: cbf54703c5fd49208d00f2f14de65c90
@@ -335,7 +335,7 @@ zabbix_export:
                     - $.maxCvss
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},routeros]
             - uuid: 66e45b15f12e4c459e0bf631dc4a2648
@@ -353,7 +353,7 @@ zabbix_export:
                     - $.kev
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},routeros]
             - uuid: 9d81bec0e98e434882df7742b6448771
@@ -371,7 +371,7 @@ zabbix_export:
                     - $.vulns.total
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},routeros]
             - uuid: d98a81ed55c54fea875580af107fdab2
@@ -389,7 +389,7 @@ zabbix_export:
                     - $.vulns.critical
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},routeros]
             - uuid: 34d0ea4df69a43048e35effde8e519fd
@@ -407,7 +407,7 @@ zabbix_export:
                     - $.vulns.high
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},routeros]
             - uuid: e40cbc252cbd493597fb6c3a88c0567e
@@ -425,7 +425,7 @@ zabbix_export:
                     - $.vulns.medium
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},routeros]
             - uuid: ec9b928ebfc04d8dae1289d2f35df2fc
@@ -443,7 +443,7 @@ zabbix_export:
                     - $.vulns.low
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},routeros]
             - uuid: 86b4c8c12f254c62bd52a3268c812d04
@@ -460,7 +460,7 @@ zabbix_export:
                     - $.worst
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},routeros]
             - uuid: ba33acd4776244549fff495417776399
@@ -477,7 +477,7 @@ zabbix_export:
                     - $.others
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},routeros]
             - uuid: 56127237bbc84735a44cb0c8d404c60c
@@ -506,7 +506,7 @@ zabbix_export:
                     - $.stale
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
-                    - 1d
+                    - 6h
               master_item:
                 key: vd.status.get[{#VD.TARGET},routeros]
             - uuid: 7e7e33945497418c9afe01f1e33df3e8

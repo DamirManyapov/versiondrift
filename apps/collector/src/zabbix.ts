@@ -204,7 +204,7 @@ function dependent(
     value_type: valueType,
     description,
     ...extra,
-    preprocessing: [jsonPath(path), heartbeat('1d')],
+    preprocessing: [jsonPath(path), heartbeat('6h')],
     master_item: { key: master },
   };
 }
@@ -362,7 +362,7 @@ function verdictPrototypes(o: VerdictScope): { items: Obj[]; triggers: Obj[] } {
         '$.eolDays',
         "Days left until the installed version's release branch reaches end of life, 0 once it has; no data when the date is unknown.",
       ),
-      preprocessing: [{ ...jsonPath('$.eolDays'), error_handler: 'DISCARD_VALUE' }, heartbeat('1d')],
+      preprocessing: [{ ...jsonPath('$.eolDays'), error_handler: 'DISCARD_VALUE' }, heartbeat('6h')],
     },
     s(
       'vd.cvss.max',
@@ -1057,7 +1057,7 @@ export function hostTemplate(h: HostProduct): string {
         history: '30d',
         value_type: item.text ? 'TEXT' : 'CHAR',
         description: item.description,
-        preprocessing: [heartbeat('1d')],
+        preprocessing: [heartbeat('6h')],
         tags: TAGS,
       })),
       dependent(
