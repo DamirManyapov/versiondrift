@@ -269,6 +269,30 @@ export async function collectProduct(
   }
   warnings.push(...failures.map((f) => `${f} (other release sources answered)`));
 
+  // Withdrawn versions (module `withdrawn`) are neither published nor kept; one a source lists again is reported.
+  const withdrawn = new Set<string>();
+  for (const raw of module.withdrawn ?? []) {
+    const version = parse(module, raw);
+    if (!version) warnings.push(`withdrawn: "${raw}" does not parse as ${module.versionScheme}`);
+    else if (candidates.delete(version.sortKey))
+      warnings.push(
+        `withdrawn: ${raw} is listed by a source again (released after all? remove it from "withdrawn")`,
+      );
+    withdrawn.add(version?.sortKey ?? raw);
+  }
+  // A published release above everything the sources list now was probably taken back by the vendor. It stays
+  // published (a page may lag or be cached) until the module names it in `withdrawn`.
+  if (failures.length === 0 && candidates.size > 0) {
+    const newest = [...candidates.keys()].reduce((a, b) => (a > b ? a : b));
+    for (const release of previous?.releases ?? []) {
+      const key = parse(module, release.version)?.sortKey;
+      if (key !== undefined && key > newest && !withdrawn.has(key) && !release.prerelease)
+        warnings.push(
+          `${release.version} is published, but no source lists it any more (withdrawn upstream? add it to "withdrawn")`,
+        );
+    }
+  }
+
   // Extra sources only enrich releases the primary sources know (notes, dates, links).
   for (const extra of module.sources.releasesExtra ?? []) {
     if (extra.type === 'notes') continue; // per version, below: only for the releases being classified
@@ -333,7 +357,8 @@ export async function collectProduct(
   const merged = new Map<string, Release>();
   for (const release of previous?.releases ?? []) {
     const refreshed = refresh(tracked, release);
-    if (refreshed && !merged.has(refreshed.sortKey)) merged.set(refreshed.sortKey, refreshed);
+    if (refreshed && !withdrawn.has(refreshed.sortKey) && !merged.has(refreshed.sortKey))
+      merged.set(refreshed.sortKey, refreshed);
   }
 
   // Per-version notes files: for new releases, for published ones after a module change or still without items (a

@@ -29,6 +29,9 @@ Failure policy: a module whose collection fails keeps its previous data with `st
 
 - Modules run 8 at a time. `sources.releases` defines the set of releases; `releasesExtra` only enrich releases the
   primary source knows (notes, dates, links) — they never add versions.
+- A published release stays published when a source stops listing it (pages get trimmed, lag or are cached). The
+  one exception is the module's `withdrawn` list: those versions are dropped. A published release newer than
+  everything the sources list now is reported as a warning ("withdrawn upstream?"), never removed automatically.
 - A published release keeps its link. After a module change the link follows the source that names the release,
   unless that source links another site: a second source (a patch tracker) never replaces the vendor's page.
 - Normalization: `tagFilter` on the raw version → parse under `versionScheme` (unparseable versions are dropped and

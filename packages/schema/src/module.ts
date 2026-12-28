@@ -549,6 +549,11 @@ export const Module = z
         'How advisory ranges without a lower bound read: osv (a union, "< 8.3.32" covers everything below), or per-branch (it covers its own line only, 8.3.x: the vendor lists every affected supported line, like PHP).',
     }),
 
+    withdrawn: z.array(z.string().min(1)).min(1).optional().meta({
+      description:
+        'Versions the vendor announced and then took back: never published, and removed from the feed if they were. Take an entry out when the vendor releases that version after all.',
+    }),
+
     advisoryOverrides: z
       .array(
         z.strictObject({

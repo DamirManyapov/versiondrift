@@ -56,6 +56,34 @@ describe('collectProduct', () => {
   });
 });
 
+describe('a release the vendor took back', () => {
+  const two = '- { version: "1.0.1", date: "2026-09-20" }\n- { version: "1.0.0", date: "2026-09-01" }\n';
+  const run = (m: Module, previous: FeedProduct | undefined, file: string) =>
+    collectProduct(m, previous, { ...context(advisory), readRepoFile: () => Promise.resolve(file) });
+
+  it('keeps it published with a warning, and drops it once the module names it', async () => {
+    const first = await run(module, undefined, two);
+    if (!first.ok) throw new Error(first.error);
+    const one = '- { version: "1.0.0", date: "2026-09-01" }\n';
+
+    const kept = await run(module, first.product, one);
+    if (!kept.ok) throw new Error(kept.error);
+    expect(kept.product.releases.map((r) => r.version)).toEqual(['1.0.1', '1.0.0']);
+    expect(kept.warnings.join('\n')).toMatch(/1\.0\.1 is published, but no source lists it any more/);
+
+    const named = { ...module, withdrawn: ['1.0.1'] };
+    const dropped = await run(named, first.product, one);
+    if (!dropped.ok) throw new Error(dropped.error);
+    expect(dropped.product.releases.map((r) => r.version)).toEqual(['1.0.0']);
+    expect(dropped.warnings.join('\n')).not.toMatch(/1\.0\.1/);
+
+    const back = await run(named, dropped.product, two);
+    if (!back.ok) throw new Error(back.error);
+    expect(back.product.releases.map((r) => r.version)).toEqual(['1.0.0']);
+    expect(back.warnings.join('\n')).toMatch(/withdrawn: 1\.0\.1 is listed by a source again/);
+  });
+});
+
 describe('notes from a page that lags behind the releases', () => {
   const lagging = Module.parse({
     id: 'lagging',

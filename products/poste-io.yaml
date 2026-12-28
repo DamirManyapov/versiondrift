@@ -16,6 +16,8 @@ sources:
     dateFormat: YYYYMMDD
   releasesExtra:
     - { type: dockerhub, repo: analogic/poste.io, tagRegex: '^\d+\.\d+\.\d+$' }
+# 2.5.30 (2026-12-18) was on the changelog page for a few days and then removed; no image was ever pushed.
+withdrawn: ["2.5.30"]
 classify:
   keywords:
     security: ["CVE-", "security", "roundcube", "dovecot", "vulnerab"]

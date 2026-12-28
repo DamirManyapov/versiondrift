@@ -122,6 +122,15 @@
         "per-branch"
       ]
     },
+    "withdrawn": {
+      "description": "Versions the vendor announced and then took back: never published, and removed from the feed if they were. Take an entry out when the vendor releases that version after all.",
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
     "advisoryOverrides": {
       "description": "Corrections for advisories whose ranges a database gets wrong (an NVD entry that includes the fixed release): the vendor's ranges, with the vendor's statement as evidence.",
       "type": "array",
